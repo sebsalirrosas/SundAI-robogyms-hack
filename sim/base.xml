@@ -1,0 +1,41 @@
+<!--
+  Base of the office scene: floor, kitchen shell walls, global lights and global cameras.
+
+  FLOOR PLAN (meters, +x east, +y north, z up, origin = SW interior corner of the kitchen):
+
+          x=-4.2            x=0                      x=3.6
+   y=5.0   +----------------+========================+   <- kitchen north wall (concrete), counter along it
+           |  MEETING ROOM  |  KITCHEN               |
+           |  (parte 3)     |  counter (parte 1)     |
+           |  glass E + S   |  bar table (parte 2)   |   <- kitchen east wall (concrete)
+   y=0     +-----glass------+ . . . open . . . . . . +
+                         corridor / open office
+        column (-11.0,-7.2)   desk cluster centered (-7.5,-5.5)   (partes 4-5)
+-->
+<mujoco>
+  <worldbody>
+    <!-- ================= lights (keep the total at <= 8) ================= -->
+    <light name="light_sun" type="directional" pos="0 0 10" dir="0.45 0.15 -0.88" diffuse="0.45 0.45 0.43" specular="0.1 0.1 0.1" castshadow="false"/>
+    <light name="light_kitchen" type="spot" pos="1.8 2.8 2.65" dir="0 0.25 -1" cutoff="80" exponent="2" diffuse="0.45 0.44 0.40" specular="0.1 0.1 0.1" castshadow="true"/>
+    <light name="light_meeting" type="spot" pos="-2.1 2.5 2.65" dir="0 0 -1" cutoff="80" exponent="2" diffuse="0.40 0.40 0.40" specular="0.1 0.1 0.1" castshadow="false"/>
+    <light name="light_office_a" type="spot" pos="-7.5 -5.2 3.3" dir="0 0 -1" cutoff="85" exponent="2" diffuse="0.40 0.40 0.38" specular="0.1 0.1 0.1" castshadow="false"/>
+    <light name="light_office_b" type="spot" pos="-3.0 -3.0 3.3" dir="0 0 -1" cutoff="85" exponent="2" diffuse="0.30 0.30 0.28" specular="0.1 0.1 0.1" castshadow="false"/>
+
+    <!-- ================= floor (herringbone light oak) ================= -->
+    <geom name="floor" class="static" type="plane" pos="-4.5 -2.5 0" size="11 9 0.05" material="mat_floor_wood"/>
+
+    <!-- ================= kitchen shell (concrete walls, h = 2.7 m) ================= -->
+    <body name="kitchen_shell">
+      <geom name="kitchen_wall_north" class="static" type="box" pos="1.875 5.075 1.35" size="1.875 0.075 1.35" material="mat_concrete"/>
+      <geom name="kitchen_wall_east" class="static" type="box" pos="3.675 2.425 1.35" size="0.075 2.725 1.35" material="mat_concrete"/>
+      <!-- light-gray baseboards -->
+      <geom name="kitchen_baseboard_east" class="deco" type="box" pos="3.595 2.5 0.04" size="0.006 2.5 0.04" rgba="0.75 0.75 0.74 1"/>
+      <!-- ceilings (visual only, hidden by default: geom group 4) -->
+      <geom name="kitchen_ceiling" class="ceiling" type="box" pos="1.8 2.5 2.72" size="1.95 2.65 0.02" material="mat_white_wall"/>
+    </body>
+
+    <!-- ================= global cameras ================= -->
+    <camera name="cam_overview" pos="8 -14 13" xyaxes="0.735 0.678 0 -0.402 0.435 0.806" fovy="55"/>
+    <camera name="cam_topdown" pos="-4.5 -2.0 26" xyaxes="1 0 0 0 1 0" fovy="50"/>
+  </worldbody>
+</mujoco>

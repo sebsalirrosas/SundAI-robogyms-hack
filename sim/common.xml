@@ -1,0 +1,88 @@
+<!--
+  Shared settings, textures, materials and default classes for the office scene.
+  Units: meters, kg, seconds. World frame: +x = east, +y = north, +z = up.
+-->
+<mujoco>
+  <compiler angle="degree" autolimits="true"/>
+
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="10"/>
+
+  <visual>
+    <global offwidth="1920" offheight="1440" fovy="60"/>
+    <quality shadowsize="4096" offsamples="4"/>
+    <headlight ambient="0.32 0.32 0.32" diffuse="0.35 0.35 0.35" specular="0.05 0.05 0.05"/>
+    <map znear="0.01" zfar="200"/>
+  </visual>
+
+  <statistic center="-3 0 1" extent="12"/>
+
+  <asset>
+    <!-- plain colors only (no image textures) -->
+    <texture name="tex_skybox" type="skybox" builtin="gradient" rgb1="0.85 0.88 0.92" rgb2="0.55 0.6 0.68" width="256" height="256"/>
+
+    <!-- ======== shared materials (use these; part-specific ones must be prefixed) ======== -->
+    <material name="mat_floor_wood" rgba="0.74 0.57 0.38 1" specular="0.2" shininess="0.3"/>
+    <!-- walls -->
+    <material name="mat_concrete" rgba="0.42 0.42 0.43 1" specular="0.15" shininess="0.3"/>
+    <material name="mat_white_wall" rgba="0.90 0.89 0.86 1" specular="0.05" shininess="0.1"/>
+    <!-- furniture -->
+    <material name="mat_black_matte" rgba="0.06 0.06 0.065 1" specular="0.2" shininess="0.3"/>   <!-- melamine cabinets -->
+    <material name="mat_black_gloss" rgba="0.03 0.03 0.035 1" specular="0.9" shininess="0.95" reflectance="0.12"/>  <!-- granite top / bar table -->
+    <material name="mat_black_metal" rgba="0.08 0.08 0.09 1" specular="0.5" shininess="0.6"/>   <!-- powder-coated steel legs, frames -->
+    <material name="mat_light_wood" rgba="0.80 0.66 0.48 1" specular="0.2" shininess="0.3"/>    <!-- light oak: stool legs, desk tops -->
+    <material name="mat_desk_top" rgba="0.86 0.80 0.70 1" specular="0.25" shininess="0.35"/>     <!-- pale oak laminate desk tops (open office) -->
+    <material name="mat_steel" rgba="0.62 0.62 0.62 1" specular="0.9" shininess="0.8" reflectance="0.15"/>  <!-- stainless -->
+    <material name="mat_chrome" rgba="0.75 0.76 0.78 1" specular="1" shininess="1" reflectance="0.3"/>
+    <material name="mat_plastic_white" rgba="0.93 0.93 0.93 1" specular="0.3" shininess="0.5"/>
+    <material name="mat_plastic_gray" rgba="0.45 0.46 0.48 1" specular="0.3" shininess="0.4"/>
+    <material name="mat_fabric_black" rgba="0.09 0.09 0.10 1" specular="0.05" shininess="0.1"/>
+    <material name="mat_screen" rgba="0.05 0.06 0.08 1" specular="0.8" shininess="0.9" reflectance="0.1"/>
+    <material name="mat_lamp_glow" rgba="1 0.97 0.85 1" emission="1"/>
+    <material name="mat_screen_on" rgba="0.55 0.62 0.85 1" emission="0.6" specular="0.3"/>
+    <!-- glass -->
+    <material name="mat_glass" rgba="0.78 0.86 0.88 0.18" specular="1" shininess="1" reflectance="0.1"/>
+    <material name="mat_frosted" rgba="0.92 0.93 0.95 0.72" specular="0.4" shininess="0.5"/>
+    <material name="mat_film_blue" rgba="0.17 0.27 0.68 0.95" specular="0.3"/>
+    <material name="mat_film_lightblue" rgba="0.45 0.52 0.82 0.85" specular="0.3"/>
+    <material name="mat_film_gray" rgba="0.55 0.56 0.62 0.85" specular="0.3"/>
+    <!-- drinking glass + water -->
+    <material name="mat_cup_glass" rgba="0.85 0.92 0.95 0.30" specular="1" shininess="1" reflectance="0.2"/>
+    <material name="mat_water" rgba="0.55 0.75 0.95 0.55" specular="1" shininess="1"/>
+    <!-- people -->
+    <material name="mat_skin_light" rgba="0.87 0.70 0.58 1" specular="0.1" shininess="0.2"/>
+    <material name="mat_skin_medium" rgba="0.76 0.57 0.43 1" specular="0.1" shininess="0.2"/>
+    <material name="mat_skin_tan" rgba="0.66 0.48 0.36 1" specular="0.1" shininess="0.2"/>
+    <material name="mat_hair_black" rgba="0.05 0.04 0.04 1" specular="0.2" shininess="0.3"/>
+    <material name="mat_hair_gray" rgba="0.55 0.53 0.50 1" specular="0.2" shininess="0.3"/>
+    <material name="mat_jeans" rgba="0.18 0.22 0.32 1" specular="0.05"/>
+    <material name="mat_pants_khaki" rgba="0.70 0.62 0.48 1" specular="0.05"/>
+    <material name="mat_pants_black" rgba="0.08 0.08 0.09 1" specular="0.05"/>
+    <!-- markers (task) -->
+    <material name="mat_target" rgba="0.1 0.9 0.2 0.35" emission="0.4"/>
+    <material name="mat_spawn" rgba="0.2 0.4 1.0 0.25" emission="0.3"/>
+  </asset>
+
+  <default>
+    <!-- Static environment geometry: collides, visible. -->
+    <default class="static">
+      <geom contype="1" conaffinity="1" condim="3" friction="1 0.005 0.0001" group="0"/>
+    </default>
+    <!-- Decorative detail only (handles, signs, text, buttons, cables): no collision, no mass. -->
+    <default class="deco">
+      <geom contype="0" conaffinity="0" group="1" density="0"/>
+    </default>
+    <!-- Glass panes: collide (a robot must not drive through them) but rendered translucent. -->
+    <default class="glass_pane">
+      <geom contype="1" conaffinity="1" condim="3" group="0" material="mat_glass"/>
+    </default>
+    <!-- Task markers: visual only, group 2 (toggle in the viewer). -->
+    <default class="marker">
+      <geom contype="0" conaffinity="0" group="2" density="0"/>
+      <site group="2"/>
+    </default>
+    <!-- Ceiling / overhead clutter: visual only, group 4 (hidden by default in the viewer). -->
+    <default class="ceiling">
+      <geom contype="0" conaffinity="0" group="4" density="0"/>
+    </default>
+  </default>
+</mujoco>
