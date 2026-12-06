@@ -54,8 +54,10 @@ class GlassPerception:
         b = self.d.body(self.frame)
         return b.xmat.reshape(3, 3).T @ (np.asarray(p_world) - b.xpos)
 
-    def _estimate(self, det, depth):
-        """Devuelve (centro_mundo, radio, alto, z_superficie_mundo, de_pie, std) o None."""
+    def _estimate(self, det, depth, z_surface_hint=None):
+        """Devuelve (centro_mundo, radio, alto, z_superficie_mundo, de_pie, std) o None.
+        `z_surface_hint`: altura de la superficie ya medida (p. ej. perception/surface.py); se usa solo si no se
+        ve mesa debajo del vaso (vaso cortado en el borde inferior de la imagen)."""
         cam_pos = self.d.cam(self.cam).xpos
         # 1) puntos del agua (máscara de color) -> primera estimación del eje del vaso
         v, u = np.nonzero(det.mask)
@@ -73,9 +75,12 @@ class GlassPerception:
         uu, vv = np.meshgrid(np.arange(x, x + w), np.arange(y + h, min(y + h + max(h // 3, 8), CAM_H)))
         below = self._pixels_to_world(uu.ravel(), vv.ravel(), depth)
         below = below[below[:, 2] < surf[2]]
-        if len(below) < 10:
+        if len(below) >= 10:
+            z_surf = float(np.median(below[:, 2]))
+        elif z_surface_hint is not None:
+            z_surf = float(z_surface_hint)
+        else:
             return None
-        z_surf = float(np.median(below[:, 2]))
 
         # 3) todo el vaso (agua + cristal): píxeles de una zona ampliada cerca del eje y sobre la mesa
         x0, x1 = max(x - w // 2, 0), min(x + w + w // 2, CAM_W)
@@ -108,7 +113,7 @@ class GlassPerception:
         return center, radius, height, z_surf, bool(upright), std
 
     # ---------- API ----------
-    def detect(self):
+    def detect(self, z_surface_hint=None):
         stamp = round(float(self.d.time), 4)
         rgb, depth = render_head_rgbd(self.m, self.d, self.renderer, self.cam)
         det = detect_glass(rgb)
@@ -116,7 +121,7 @@ class GlassPerception:
         out = {"found": False, "center": None, "frame": self.frame, "radius": None, "height": None,
                "z_surface": None, "upright": None, "std": None, "stamp": stamp,
                "confidence": 0.0, "pixel": None, "bbox": None, "center_world": None, "z_surface_world": None}
-        est = self._estimate(det, depth) if det is not None else None
+        est = self._estimate(det, depth, z_surface_hint) if det is not None else None
         if est is None:
             return out
         c_w, radius, height, z_surf, upright, std = est

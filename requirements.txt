@@ -4,8 +4,13 @@
 # Modelos que NO son paquetes pip (ya incluidos en el repo):
 #   models/mujoco_menagerie/unitree_g1           robot G1 (MuJoCo Menagerie, commit 526cc49, BSD-3)
 #   models/policies/unitree_rl_gym/motion.pt     política de caminata (unitree_rl_gym, commit 276801e, BSD-3)
+#   models/policies/gr00t_wbc/*.onnx             política de equilibrio (NVIDIA GR00T-WholeBodyControl, NVIDIA Open Model License)
 mujoco==4.1.0             # simulador
 numpy==2.5.5
 opencv-python==5.1.0.95   # detección del vaso (perception/)
 torch==2.15.0             # política de caminata (mission/, sim/deploy_office.py, sim/delivery_g1.py)
 PyYAML==6.0.4             # configuración de sim/deploy_office.py
+onnxruntime==1.32.0       # política de equilibrio Balance (mission/balance.py)
+# optional, only to record the video (python -m mission.record)
+imageio-ffmpeg==0.8.2     # H.264 MP4 (bundles ffmpeg)
+pillow==13.0.0            # animated GIF for the README

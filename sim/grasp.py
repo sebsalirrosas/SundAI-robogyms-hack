@@ -387,10 +387,10 @@ def detection_from_perception(res: dict) -> GlassDetection:
                           res["z_surface"], bool(res["upright"]), res["std"], res["stamp"])
 
 
-def visual_glass(perc, ctl):
+def visual_glass(perc, ctl, z_surface_hint=None):
     """Re-detect the glass: {'top': glass top height [m, world], 'dxy': horizontal distance to the grasp site [m]}.
     Only the TOP and xy are used: with the glass in the hand the detector's surface/height/upright are biased."""
-    r = perc.detect()
+    r = perc.detect(z_surface_hint)
     if not r["found"]:
         return None
     site = ctl.site_pose()[0]

@@ -11,6 +11,8 @@ entrenar un robot que lleve el vaso de agua de la cocina al escritorio.
 | 2 | Mesa alta negra + 4 taburetes | `parts/kitchen_bar.xml` |
 | 3 | Sala de reuniones con paredes de vidrio | `parts/meeting_room.xml` |
 | 4-5 | Columna negra + escritorio más cercano con personas | `parts/open_office.xml` |
+| 3-5 | Contexto: ventanales + ciudad, 2.º bloque de escritorios, personas de pie, sala de estar, columnas, oficinas de vidrio, lámparas | `parts/office_extras.xml` |
+| — | Variante de validación con el escritorio a 0.85 m | `parts/open_office_highdesk.xml` (`office_highdesk.xml`, `office_g1_highdesk.xml`) |
 
 `office.xml` es la oficina sola y `office_g1.xml` la oficina + Unitree G1 con cámara de cabeza (ver `AGENTS.md` en la raíz).
 `office.xml` (incluye `common.xml` = materiales/clases, `base.xml` = piso, paredes de la cocina, luces).

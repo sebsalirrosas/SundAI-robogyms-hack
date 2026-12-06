@@ -57,19 +57,28 @@ class MissionConfig:
     back_extra: float = 0.10                        # walk 10 cm further than the site (margin for the L)
     back_tolerance: float = 0.045
     back_max_speed: float = 0.17
+    back_min_speed: float = 0.17                    # constant speed back: slower commands are not tracked with the
+                                                    # glass lifted (measured: -0.11 m/s -> ~0.04 m/s, then stalls)
+    back_stall_time: float = 2.5                    # [s] no progress -> the walking policy stopped responding: go on
+                                                    # with BRAZO_EN_L (it fails there if the arm cannot fold)
     route_to_desk: tuple = (                        # west of the bar table, out of the kitchen, corridor, desk
         ("pasillo de la cocina", (0.65, 3.65)),
         ("salida de la cocina", (0.65, -0.75)),
         ("pasillo sur", (-4.8, -2.0)),
-        ("este del escritorio", (-5.7, -4.8)),
+        ("este del escritorio", (-5.7, -4.8)),         # last point = viewpoint: ~1.2 m from the destination
     )
     waypoint_tolerance: float = 0.22
+    desk_view_tolerance: float = 0.15               # last route point: stop there facing the destination to measure it
+    desk_carry_clearance: float = 0.05              # glass bottom above the MEASURED desk height on the final approach [m]
     carry_max_speed: float = 0.24
     desk_site: str = "stop_desk"                    # delivery pose (between two seated people, faces west)
     desk_tolerance: float = 0.085
     desk_max_speed: float = 0.18
     target_site: str = "target_glass"               # where the glass must end up
     assisted_alignment: bool = True                 # SIMULATION AID: slide the anchored base to the exact stop pose
+    stand_mode: str = "balance"                     # standing still: "balance" = GR00T-WBC Balance policy (no anchor)
+                                                    #                 "anchor"  = SIMULATION AID (weld the pelvis)
+    stand_settle: float = 1.0                       # [s] let the balance policy settle before using the arm
     place_clearance: float = 0.015                  # glass bottom above the desk when the hand opens [m]
     place_xy_tolerance: float = 0.05                # delivered glass vs target (detector) [m]
     place_surface_tolerance: float = 0.015          # detected support surface vs desk height [m]

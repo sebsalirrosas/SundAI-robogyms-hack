@@ -23,9 +23,33 @@ def carry_guard(arm: RightArmHand):
     return guard
 
 
+def guarded_descent(arm: RightArmHand, R, max_travel=0.06, speed=0.02, contact_mm=4.0):
+    """Lower the hand slowly until it stops following the command (the glass touched the surface).
+
+    Contact = commanded height minus actual height (arm kinematics from the joint encoders) grows more than
+    `contact_mm` above its value while moving freely. No simulator contact information is used.
+    Returns (touched, travelled_m)."""
+    p_cmd = arm.site_pose(arm.q_des)[0].copy()
+    z0 = p_cmd[2]
+    n = max(1, int(max_travel / (speed * arm.ctrl_dt)))
+    lag0 = None
+    for k in range(1, n + 1):
+        p_cmd[2] = z0 - speed * arm.ctrl_dt * k
+        arm.q_des, _, _ = arm.ik(p_cmd, R, arm.q_des)
+        arm._tick()
+        lag = arm.site_pose()[0][2] - p_cmd[2]          # > 0: the hand stays above the command
+        if k <= 10:                                     # free-motion lag (gravity sag, tracking delay)
+            lag0 = lag if lag0 is None else 0.5 * (lag0 + lag)
+            continue
+        if (lag - lag0) * 1000 > contact_mm:
+            return True, z0 - p_cmd[2]
+    return False, max_travel
+
+
 def place_glass(arm: RightArmHand, target, glass_height, perc=None, clearance=0.015,
                 xy_tol=0.05, surface_tol=0.015) -> Report:
-    """Put the held glass on `target` (world point on the desk surface) and verify it.
+    """Put the held glass on `target` = (x, y, z) and verify it. `z` is the surface height MEASURED with the
+    camera (perception/surface.py); the last centimeters are a guarded descent until contact.
 
     `glass_height` comes from the detector at pick-up time: the grasp site sits at the glass center, so the
     glass bottom is half a height below it (no simulator ground truth needed)."""
@@ -37,22 +61,30 @@ def place_glass(arm: RightArmHand, target, glass_height, perc=None, clearance=0.
     fwd = np.array([math.cos(yaw), math.sin(yaw), 0.0])
     goal = target + [0, 0, glass_height / 2 + clearance]
     p_now = arm.site_pose(arm.q_des)[0]
-    steps = (("elevar", p_now + [0, 0, 0.10]),
-             ("situar sobre el destino", goal + [0, 0, 0.10]),
-             ("bajar", goal))
+    over_z = max(p_now[2], goal[2] + 0.03)          # move over the desk >= 3 cm above the placing height
+    steps = (("elevar", np.array([p_now[0], p_now[1], over_z])),
+             ("situar sobre el destino", np.array([goal[0], goal[1], over_z])),
+             ("bajar", goal + [0, 0, 0.03]))
     for label, point in steps:
         ik_err, _, track_err, hits = arm.move(point, R, 1.6)
         if ik_err > 0.01 or track_err > 0.03 or hits:
             return Report(False, "place", {"reason": f"no se pudo {label}", "ik_err_mm": round(ik_err * 1000),
                                            "track_err_mm": round(track_err * 1000), "touching": hits})
+    touched, travelled = guarded_descent(arm, R)
+    if not touched:
+        return Report(False, "place", {"reason": "bajó 6 cm sin tocar la mesa (¿altura medida errónea?)"})
     arm.move_hand(HAND_OPEN, 0.7, 0.5)
     released = arm.fingers_blocked() < FINGERS_BLOCKED_MIN               # encoders: the hand opened freely
     p_open = arm.site_pose()[0]
-    ik_err, _, track_err, hits = arm.move(p_open - 0.12 * fwd + [0, 0, 0.04], R, 1.2)   # pull the hand back
-    info = {"mano_liberada": bool(released), "retirada_toca": hits or "nada"}
+    right = np.array([math.sin(yaw), -math.cos(yaw), 0.0])
+    ik_err, _, track_err, hits = arm.move(p_open - 0.10 * fwd + [0, 0, 0.02], R, 1.2)   # slide the hand off the glass
+    if not hits:                                      # ...then to the right, out of the camera's view of the glass
+        _, _, _, hits = arm.move(p_open - 0.10 * fwd + 0.15 * right + [0, 0, 0.02], R, 1.0)
+    info = {"contacto_tras_bajar_mm": round(travelled * 1000), "mano_liberada": bool(released),
+            "retirada_toca": hits or "nada"}
     ok = released and not hits
     if perc is not None:                       # the glass must be standing on the desk at the target
-        v = visual_glass(perc, arm)
+        v = visual_glass(perc, arm, z_surface_hint=target[2])   # desk height measured before placing
         if v is None:
             ok = False; info["vis_found"] = False
         else:

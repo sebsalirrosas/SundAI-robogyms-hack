@@ -10,4 +10,5 @@
   <include file="parts/kitchen_bar.xml"/>      <!-- parte 2: high bar table + stools -->
   <include file="parts/meeting_room.xml"/>     <!-- parte 3: glass meeting room -->
   <include file="parts/open_office.xml"/>      <!-- partes 4-5: column + desk cluster with people -->
+  <include file="parts/office_extras.xml"/>    <!-- partes 3-5: facade, city, more desks, people, lounge, offices -->
 </mujoco>

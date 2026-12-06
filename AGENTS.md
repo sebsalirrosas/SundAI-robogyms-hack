@@ -158,3 +158,24 @@ python sim/tools/make_g1_headcam.py # regenera models/unitree_g1_headcam/ (tras 
 python sim/view_pick.py [--speed 1] [--cam]     # VER en el visor: detectar, agarrar, levantar, arrastrar atrás, L
 python sim/grasp.py [--fake --noise 0.01]       # la misma secuencia sin ventana (reportes + sim/renders/g1_grasp_result.png)
 ```
+
+## Quedarse quieto y altura desconocida (dic 2026)
+
+- **Quieto sin anclaje:** `mission/balance.py` ejecuta la política `GR00T-WholeBodyControl-Balance.onnx` de NVIDIA
+  (`models/policies/gr00t_wbc/`). Entrada: 86 valores × 6 pasos de historial (comando, giroscopio y gravedad de la
+  pelvis, 29 articulaciones del cuerpo en el orden de `BODY_JOINTS`, última acción). Salida: 15 objetivos (piernas +
+  cintura) a 50 Hz con las ganancias de `g1_gear_wbc.yaml`. `Robot.balance()` la activa y `Robot.walk()` devuelve
+  piernas y cintura a la política de Unitree. `--anchor-stand` vuelve al anclaje (ayuda de simulación).
+- **Altura de la mesa con la cámara:** `perception/surface.measure_surface(perc, xy)` proyecta la profundidad a 3D,
+  toma los puntos a < 15 cm del (x, y) del destino, descarta los de la mano (filtro propio por cinemática) y devuelve
+  la altura dominante. La usan MEDIR_MESA (desde ~1.2 m, para subir el vaso sobre la mesa antes de acercarse) y
+  ENTREGAR (de cerca). `place_glass` termina con un descenso lento hasta que la mano deja de seguir la orden.
+- **Validación:** `python -m mission --high-desk` usa `sim/office_g1_highdesk.xml` (escritorio a 0.85 m).
+- **Retroceso (RETROCEDER):** `Navigator.walk_to(backward=True)` retrocede recto (vy = 0) a velocidad constante
+  `back_min_speed` = 0.17 m/s; con el vaso levantado la política no sigue órdenes lentas (−0.11 m/s ≈ 0.04 m/s real).
+  Si la distancia no mejora 1 cm en `back_stall_time` = 2.5 s, el estado termina con **AVISO** (`StateResult.warning`)
+  y la misión sigue con BRAZO_EN_L; si BRAZO_EN_L falla, falla la misión.
+- **Ambiente de contexto:** `sim/parts/office_extras.xml` (generado por `office_extras()` en `build_parts.py`):
+  fachada de ventanales + ciudad, segundo bloque de escritorios, personas de pie, sala de estar, columnas, oficinas
+  de vidrio y lámparas. Colores de baja saturación a propósito: el detector del vaso busca agua celeste.
+- **Video:** `python -m mission.record` → `docs/media/mission.mp4` (H.264, `imageio-ffmpeg`) y `mission.gif` (Pillow).
