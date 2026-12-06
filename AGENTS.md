@@ -1,0 +1,75 @@
+# AGENTS.md — SundAIHack (oficina en MuJoCo + Unitree G1)
+
+Objetivo del proyecto: un Unitree G1 camina a la cocina, **detecta el vaso de agua con OpenCV**
+usando su cámara de cabeza, lo agarra y lo lleva al escritorio (`target_glass`).
+
+## Entorno
+- Python: `.venv/Scripts/python.exe` (MuJoCo 4.1.0, numpy). Ejecutar siempre desde la raíz `SundAIHack/`.
+- **OpenCV NO está instalado**: `.venv/Scripts/pip.exe install opencv-python`.
+- Escena de la oficina: `sim/office.xml` (ver `sim/README.md` para plano y nombres).
+- Robot: `models/mujoco_menagerie/unitree_g1/g1_with_hands.xml` (Menagerie, commit 526cc49, BSD-3).
+  **No editar los archivos de Menagerie**; todo se agrega por código en `sim/g1_scene.py`.
+
+## Cargar oficina + G1 + cámara
+(Si tu script no está en la raíz, antes: `sys.path.insert(0, r"C:/Users/Usuario/Documents/Mujoco/SundAIHack")`.)
+```python
+import mujoco
+from sim.g1_scene import build_model, reset_to_stand, render_head_rgbd, pixel_to_world, world_to_pixel, camera_intrinsics
+m = build_model()                      # oficina + G1 en robot_spawn (0.7, 3.6) mirando al norte
+d = mujoco.MjData(m)
+reset_to_stand(m, d, xy=(1.60, 4.00), yaw_deg=90)   # pose "stand" frente al vaso
+rgb, depth = render_head_rgbd(m, d)    # rgb uint8 480x640x3, depth float32 480x640 [m]
+```
+- Todos los elementos del robot llevan prefijo `g1/` (p. ej. `g1/pelvis`, `g1/floating_base_joint`, keyframe `g1/stand`).
+- El keyframe `g1/stand` guarda la base en el origen mirando a +x: **usar `reset_to_stand`**, que coloca la base en (xy, yaw) a z = 0.79.
+
+## La cámara de cabeza `g1/head_cam`
+El modelo de Menagerie **no trae cámara** (solo IMUs). Se agrega en `sim/g1_scene.py` (`HEAD_CAM_SPEC`)
+emulando la RealSense D435 de la cara del G1 real.
+
+| Propiedad | Valor |
+|---|---|
+| Nombre en el modelo compilado | `g1/head_cam` |
+| Cuerpo padre | `g1/torso_link` (la cabeza es una malla fija a este cuerpo, no un cuerpo aparte) |
+| Posición en el marco de `torso_link` | `[0.09, 0.0, 0.40]` m (1 cm delante de la cara; malla de la cabeza: x ≤ 0.078, z 0.281–0.487) |
+| Orientación (`xyaxes`) | `[0, -1, 0, 0.643, 0, 0.766]` → mira hacia adelante, **inclinada 40° hacia abajo** |
+| Altura sobre el piso (pose stand) | ≈ 1.234 m (el robot mide 1.32 m) |
+| `fovy` (vertical) | 58° (≈ profundidad D435) |
+| Resolución recomendada | 640 × 480 (`CAM_W`, `CAM_H`) → FOV horizontal ≈ 73° |
+| Intrínsecos K (640×480) | fx = fy = 432.97, cx = 319.5, cy = 239.5 (`camera_intrinsics(m)`) |
+
+Se mueve con el torso: la pose en el mundo **cambia en cada paso**. Leerla siempre del cuadro actual:
+`d.cam("g1/head_cam").xpos` (posición) y `d.cam("g1/head_cam").xmat.reshape(3,3)` (rotación).
+
+### Convenciones (importante)
+- Marco de cámara MuJoCo: x derecha, **y arriba**, mira hacia **−z**. OpenCV: x derecha, **y abajo**, mira hacia **+z**.
+  Conversión: `p_mujoco_cam = (x_cv, -y_cv, -z_cv)`; `p_mundo = cam_xpos + cam_xmat @ p_mujoco_cam`.
+- `depth` = distancia **a lo largo del eje óptico** (z de OpenCV), en metros, no distancia euclídea al rayo.
+- La imagen sale con fila 0 arriba (u = columna, v = fila); K usa centros de píxel en enteros.
+- `pixel_to_world(u, v, depth, m, d)` y `world_to_pixel(p, m, d)` ya implementan esto.
+  Validado: puntos de superficie (encimera, cara del vaso) se recuperan con error < 1 mm.
+
+### Gotchas para la detección del vaso
+- **La profundidad mide la superficie frontal del vaso, no su centro**: al centro del vaso le faltan ~4 cm
+  (radio 0.036 m). Corregir avanzando el radio en la dirección horizontal del rayo, o usar los píxeles del borde.
+- El vaso es casi transparente; **segmentar el agua** (celeste, rgba ≈ 0.55 0.75 0.95) en HSV. Con el robot en
+  (1.60, 4.00) mirando al norte, el agua aparece cerca del centro superior (~u 318, v 168; ~5000 píxeles).
+- Distractores cercanos: vasos de papel (cilindro beige, arriba a la izquierda), jabón azul junto al lavadero
+  (x = 2.62), frigobar acero y la sombra del robot (abajo).
+- `render_head_rgbd` oculta **todos los sites** (marcadores `glass_spawn`, `target_glass`, `robot_spawn` son discos
+  de color que contaminarían la segmentación), los colisionadores del G1 (grupo 3) y los techos (grupo 4).
+  Los mallas visuales del G1 están en el grupo 2 (no ocultarlo: se verían desaparecer las manos).
+- Detectar con el robot **quieto**: caminando la cámara oscila.
+
+## Verdad de referencia (para evaluar la detección, no para usarla en la política)
+- Vaso: cuerpo `water_glass` (joint libre `water_glass_joint`), centro inicial (1.60, 4.56, 0.98), radio 0.036 m,
+  alto 0.12 m. Sites: `water_glass_center`, `water_glass_top`, `water_glass_bottom`.
+- Superficie de la encimera z = 0.92; frente de la encimera y = 4.38. Escritorio destino: site `target_glass`
+  (-6.95, -5.35, 0.751).
+
+## Comandos útiles
+```
+.venv/Scripts/python.exe sim/g1_scene.py        # renderiza sim/renders/g1_head_cam_rgb.png y _depth.png + autocheck
+.venv/Scripts/python.exe sim/tools/check_scene.py   # estabilidad física del vaso (sin robot)
+.venv/Scripts/python.exe sim/view.py            # visor interactivo (solo oficina)
+```
