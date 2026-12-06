@@ -1,6 +1,6 @@
 """Generates sim/parts/*.xml (simple primitives, plain colors).
 
-Run from the project root:  .venv/Scripts/python.exe sim/tools/build_parts.py
+Run from the project root:  python sim/tools/build_parts.py
 
 World frame: +x east, +y north, z up, meters. Origin = SW interior corner of the kitchen.
   kitchen       x in [0, 3.6],     y in [0, 5]   (counter along the north wall)

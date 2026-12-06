@@ -1,6 +1,6 @@
 """Opens the office scene in the interactive MuJoCo viewer.
 
-Run from the project root:  .venv/Scripts/python.exe sim/view.py
+Run from the project root:  python sim/view.py
 Viewer tips: double-click a body to select it, Ctrl+right-drag to push it;
 "Rendering > Geom groups": group 2 = task markers, group 4 = ceilings.
 """

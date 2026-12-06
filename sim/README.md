@@ -13,12 +13,16 @@ entrenar un robot que lleve el vaso de agua de la cocina al escritorio.
 `office.xml` es la escena principal (incluye `common.xml` = materiales/clases, `base.xml` = piso, paredes de la cocina, luces).
 Los `parts/*.xml` se **generan** con `tools/build_parts.py`: edita ese script y vuelve a correrlo.
 
-## Comandos (desde la carpeta raíz `SundAIHack/`)
+## Comandos (desde la raíz del repo, con el entorno virtual activado)
+Activar el entorno virtual antes de cualquier comando:
+  - Windows (PowerShell): `.venv\Scripts\Activate.ps1`  ·  Git Bash: `source .venv/Scripts/activate`
+  - Linux / macOS: `source .venv/bin/activate`
+  - Si no existe: `python -m venv .venv` y luego `python -m pip install -r requirements.txt`
 ```
-.venv/Scripts/python.exe sim/view.py                          # visor interactivo
-.venv/Scripts/python.exe sim/tools/check_scene.py             # chequeo físico del vaso
-.venv/Scripts/python.exe sim/tools/render.py sim/office.xml --cams all   # PNGs en sim/renders/
-.venv/Scripts/python.exe sim/tools/build_parts.py             # regenerar parts/*.xml
+python sim/view.py                          # visor interactivo
+python sim/tools/check_scene.py             # chequeo físico del vaso
+python sim/tools/render.py sim/office.xml --cams all   # PNGs en sim/renders/
+python sim/tools/build_parts.py             # regenerar parts/*.xml
 ```
 
 ## Plano (metros; +x este, +y norte, z arriba; origen = esquina SO de la cocina)

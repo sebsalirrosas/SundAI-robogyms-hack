@@ -4,14 +4,21 @@ Objetivo del proyecto: un Unitree G1 camina a la cocina, **detecta el vaso de ag
 usando su cámara de cabeza, lo agarra y lo lleva al escritorio (`target_glass`).
 
 ## Entorno
-- Python: `.venv/Scripts/python.exe` (MuJoCo 4.1.0, numpy). Ejecutar siempre desde la raíz `SundAIHack/`.
-- OpenCV 5.1 instalado (`cv2`). Dependencias en `requirements.txt` (`pip install -r requirements.txt`).
+- Python 3.13 (versión probada) con las dependencias fijadas en `requirements.txt` (MuJoCo 4.1.0, numpy, OpenCV). Ejecutar los comandos desde la **raíz del repo**.
+- Activar el entorno virtual antes de cualquier comando:
+  - Windows (PowerShell): `.venv\Scripts\Activate.ps1`  ·  Git Bash: `source .venv/Scripts/activate`
+  - Linux / macOS: `source .venv/bin/activate`
+  - Si no existe: `python -m venv .venv` y luego `python -m pip install -r requirements.txt`
 - Escena de la oficina: `sim/office.xml` (ver `sim/README.md` para plano y nombres).
 - Robot: `models/mujoco_menagerie/unitree_g1/g1_with_hands.xml` (Menagerie, commit 526cc49, BSD-3).
   **No editar los archivos de Menagerie**; todo se agrega por código en `sim/g1_scene.py`.
 
 ## Cargar oficina + G1 + cámara
-(Si tu script no está en la raíz, antes: `sys.path.insert(0, r"C:/Users/Usuario/Documents/Mujoco/SundAIHack")`.)
+Si tu script no está en la raíz del repo, agrega la raíz al path de forma relativa (sin rutas absolutas):
+```python
+import sys, pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))  # parents[N]: N = niveles hasta la raíz
+```
 ```python
 import mujoco
 from sim.g1_scene import build_model, reset_to_stand, render_head_rgbd, pixel_to_world, world_to_pixel, camera_intrinsics
@@ -69,7 +76,7 @@ Se mueve con el torso: la pose en el mundo **cambia en cada paso**. Leerla siemp
 
 ## Comandos útiles
 ```
-.venv/Scripts/python.exe sim/g1_scene.py        # renderiza sim/renders/g1_head_cam_rgb.png y _depth.png + autocheck
-.venv/Scripts/python.exe sim/tools/check_scene.py   # estabilidad física del vaso (sin robot)
-.venv/Scripts/python.exe sim/view.py            # visor interactivo (solo oficina)
+python sim/g1_scene.py        # renderiza sim/renders/g1_head_cam_rgb.png y _depth.png + autocheck
+python sim/tools/check_scene.py   # estabilidad física del vaso (sin robot)
+python sim/view.py            # visor interactivo (solo oficina)
 ```
