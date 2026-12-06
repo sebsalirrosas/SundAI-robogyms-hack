@@ -35,7 +35,9 @@ python sim/tools/build_parts.py             # regenerar parts/*.xml
 ## Nombres útiles para la tarea
 - `water_glass` (cuerpo libre, joint `water_glass_joint`): vaso de 12 cm, r = 3.6 cm, 0.45 kg, empieza en (1.60, 4.56, 0.98).
 - Sites del vaso: `water_glass_center`, `water_glass_top`, `water_glass_bottom` (útiles para inclinación/derrame).
-- `target_glass`: punto destino en el escritorio (-6.95, -5.35, 0.75), frente a la persona de polo verde.
+- `target_glass`: punto destino en el escritorio (-6.91, -4.70, 0.75), entre la persona de polo verde y la de camiseta blanca.
+- `stop_counter` (1.50, 4.20, mirando al norte) y `stop_desk` (-6.61, -4.80, mirando al oeste): dónde se detiene el robot
+  para agarrar y para dejar el vaso (ver `AGENTS.md`).
 - `robot_spawn`: zona de inicio sugerida en el piso de la cocina (0.7, 3.6, 0).
 - Cámaras: `cam_parte1` … `cam_parte5` (vistas aproximadas de cada foto), `cam_overview`, `cam_topdown`.
 

@@ -40,6 +40,28 @@ def reset_to_stand(m, d, xy=SPAWN_XY, yaw_deg=SPAWN_YAW_DEG):
     mujoco.mj_forward(m, d)
 
 
+def site_pose(m, name):
+    """(xy, yaw_deg) of a floor marker site attached to the world, e.g. "stop_counter" / "stop_desk".
+
+    Usage: reset_to_stand(m, d, *site_pose(m, "stop_counter"))
+    """
+    s = m.site(name)
+    w, x, y, z = s.quat
+    return (float(s.pos[0]), float(s.pos[1])), float(np.degrees(np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))))
+
+
+def robot_penetrations(m, d, tol=1e-3):
+    """Contacts where the robot penetrates the office (floor excluded): list of (robot_geom, other_geom, depth_m)."""
+    out = []
+    for c in d.contact[:d.ncon]:
+        b1, b2 = m.body(m.geom_bodyid[c.geom1]).name, m.body(m.geom_bodyid[c.geom2]).name
+        r1, r2 = b1.startswith("g1/"), b2.startswith("g1/")
+        other = c.geom2 if r1 else c.geom1
+        if r1 != r2 and m.geom(other).name != "floor" and c.dist < -tol:
+            out.append((m.geom(c.geom1 if r1 else c.geom2).name or b1, m.geom(other).name or m.body(m.geom_bodyid[other]).name, -c.dist))
+    return out
+
+
 def camera_intrinsics(m, cam=HEAD_CAM, width=CAM_W, height=CAM_H):
     """OpenCV-style K (pixel centers at integer coordinates). MuJoCo pixels are square."""
     fovy = m.cam_fovy[m.camera(cam).id]
@@ -98,8 +120,18 @@ if __name__ == "__main__":
 
     m = build_model()
     d = mujoco.MjData(m)
-    # stand in front of the glass (counter front edge at y = 4.38), facing north
-    reset_to_stand(m, d, xy=(1.60, 4.00), yaw_deg=90)
+    # ---- stop poses: no collisions, arm reach (shoulder -> object), object in the camera image
+    for stop, obj in (("stop_desk", "target_glass"), ("stop_counter", "water_glass")):
+        xy, yaw = site_pose(m, stop)
+        reset_to_stand(m, d, xy, yaw)
+        tgt = d.body(obj).xpos.copy() if obj == "water_glass" else d.site(obj).xpos + [0, 0, 0.06]
+        reach = np.linalg.norm(tgt - d.body("g1/right_shoulder_pitch_link").xpos)
+        u, v, _ = world_to_pixel(tgt, m, d)
+        pen = robot_penetrations(m, d)
+        print(f"{stop}: xy={xy} yaw={yaw:.0f}  shoulder->{obj} {reach:.3f} m (arm ~0.48 m)  "
+              f"pixel=({u:.0f},{v:.0f}) {'in view' if 0 <= u < CAM_W and 0 <= v < CAM_H else 'OUT OF VIEW'}  "
+              f"penetrations={pen if pen else 'none'}")
+    # head camera images at stop_counter (the robot ends this loop standing there)
     rgb, depth = render_head_rgbd(m, d)
     out = os.path.join(ROOT, "sim", "renders")
     write_png(os.path.join(out, "g1_head_cam_rgb.png"), rgb)
