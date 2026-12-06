@@ -5,7 +5,7 @@ usando su cámara de cabeza, lo agarra y lo lleva al escritorio (`target_glass`)
 
 ## Entorno
 - Python: `.venv/Scripts/python.exe` (MuJoCo 4.1.0, numpy). Ejecutar siempre desde la raíz `SundAIHack/`.
-- **OpenCV NO está instalado**: `.venv/Scripts/pip.exe install opencv-python`.
+- OpenCV 5.1 instalado (`cv2`). Dependencias en `requirements.txt` (`pip install -r requirements.txt`).
 - Escena de la oficina: `sim/office.xml` (ver `sim/README.md` para plano y nombres).
 - Robot: `models/mujoco_menagerie/unitree_g1/g1_with_hands.xml` (Menagerie, commit 526cc49, BSD-3).
   **No editar los archivos de Menagerie**; todo se agrega por código en `sim/g1_scene.py`.
