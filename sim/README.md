@@ -1,0 +1,47 @@
+# Oficina SundAI en MuJoCo (versión simplificada)
+
+Recreación simple (primitivas + colores planos) del recorrido en `Imagenes/`, pensada para
+entrenar un robot que lleve el vaso de agua de la cocina al escritorio.
+
+| Parte | Qué hay | Archivo |
+|---|---|---|
+| 1 | Encimera de la cocina + **vaso de agua** | `parts/kitchen_counter.xml` |
+| 2 | Mesa alta negra + 4 taburetes | `parts/kitchen_bar.xml` |
+| 3 | Sala de reuniones con paredes de vidrio | `parts/meeting_room.xml` |
+| 4-5 | Columna negra + escritorio más cercano con personas | `parts/open_office.xml` |
+
+`office.xml` es la escena principal (incluye `common.xml` = materiales/clases, `base.xml` = piso, paredes de la cocina, luces).
+Los `parts/*.xml` se **generan** con `tools/build_parts.py`: edita ese script y vuelve a correrlo.
+
+## Comandos (desde la carpeta raíz `SundAIHack/`)
+```
+.venv/Scripts/python.exe sim/view.py                          # visor interactivo
+.venv/Scripts/python.exe sim/tools/check_scene.py             # chequeo físico del vaso
+.venv/Scripts/python.exe sim/tools/render.py sim/office.xml --cams all   # PNGs en sim/renders/
+.venv/Scripts/python.exe sim/tools/build_parts.py             # regenerar parts/*.xml
+```
+
+## Plano (metros; +x este, +y norte, z arriba; origen = esquina SO de la cocina)
+- Cocina: x 0..3.6, y 0..5. Encimera en la pared norte, superficie a z = 0.92.
+- Mesa alta: x 1.3..3.6, y 1.9..2.8, z = 1.05.
+- Sala de reuniones: x -4.2..0, y 0..5 (vidrio al este y al sur).
+- Escritorio con personas: x -8.3..-6.7, y -7.6..-3.4, z = 0.75. Columna en (-11.0, -7.2).
+
+## Nombres útiles para la tarea
+- `water_glass` (cuerpo libre, joint `water_glass_joint`): vaso de 12 cm, r = 3.6 cm, 0.45 kg, empieza en (1.60, 4.56, 0.98).
+- Sites del vaso: `water_glass_center`, `water_glass_top`, `water_glass_bottom` (útiles para inclinación/derrame).
+- `target_glass`: punto destino en el escritorio (-6.95, -5.35, 0.75), frente a la persona de polo verde.
+- `robot_spawn`: zona de inicio sugerida en el piso de la cocina (0.7, 3.6, 0).
+- Cámaras: `cam_parte1` … `cam_parte5` (vistas aproximadas de cada foto), `cam_overview`, `cam_topdown`.
+
+## Agregar un robot
+```python
+import mujoco
+spec = mujoco.MjSpec.from_file("sim/office.xml")
+robot = mujoco.MjSpec.from_file("ruta/a/mi_robot.xml")
+frame = spec.worldbody.add_frame(pos=[0.7, 3.6, 0])        # robot_spawn
+frame.attach_body(robot.body("base"), "robot/", "")      # "base" = cuerpo raíz del robot
+model = spec.compile()
+```
+Todo el mobiliario es estático (colisiona pero no se mueve); solo el vaso tiene joint libre.
+Geom groups: 0 = colisión visible, 1 = decoración sin colisión, 2 = marcadores de la tarea, 4 = techos (ocultos).
