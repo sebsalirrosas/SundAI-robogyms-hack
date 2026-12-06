@@ -10,7 +10,8 @@ entrenar un robot que lleve el vaso de agua de la cocina al escritorio.
 | 3 | Sala de reuniones con paredes de vidrio | `parts/meeting_room.xml` |
 | 4-5 | Columna negra + escritorio más cercano con personas | `parts/open_office.xml` |
 
-`office.xml` es la escena principal (incluye `common.xml` = materiales/clases, `base.xml` = piso, paredes de la cocina, luces).
+`office.xml` es la oficina sola y `office_g1.xml` la oficina + Unitree G1 con cámara de cabeza (ver `AGENTS.md` en la raíz).
+`office.xml` (incluye `common.xml` = materiales/clases, `base.xml` = piso, paredes de la cocina, luces).
 Los `parts/*.xml` se **generan** con `tools/build_parts.py`: edita ese script y vuelve a correrlo.
 
 ## Comandos (desde la raíz del repo, con el entorno virtual activado)

@@ -1,10 +1,12 @@
-"""Office scene + Unitree G1 (with Dex3 hands) + head camera "g1/head_cam".
+"""Helpers for the office + Unitree G1 scene (stand pose, head-camera RGB-D, pixel <-> 3D).
 
-The Menagerie model (models/mujoco_menagerie/unitree_g1/g1_with_hands.xml) has NO head
-camera, so we add one here with MjSpec (the downloaded files are left untouched).
+The models themselves are plain MJCF, usable without this file:
+  sim/office_g1.xml                                     office + G1 (robot names prefixed "g1/")
+  models/unitree_g1_headcam/g1_with_hands_headcam.xml   G1 with hands + camera "head_cam" on torso_link
+  (generated from Menagerie by sim/tools/make_g1_headcam.py; the camera pose is defined there)
 
-Usage (from the project root):
-    python sim/g1_scene.py            # renders RGB + depth from the head camera
+Usage (from the repo root):
+    python sim/g1_scene.py            # renders RGB + depth from the head camera + self-check
     from sim.g1_scene import build_model, reset_to_stand, render_head_rgbd, pixel_to_world
 """
 import os
@@ -13,33 +15,16 @@ import mujoco
 import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-OFFICE_XML = os.path.join(ROOT, "sim", "office.xml")
-G1_XML = os.path.join(ROOT, "models", "mujoco_menagerie", "unitree_g1", "g1_with_hands.xml")
+OFFICE_G1_XML = os.path.join(ROOT, "sim", "office_g1.xml")
 
-PREFIX = "g1/"                    # every robot element is renamed "g1/<name>"
-HEAD_CAM = "g1/head_cam"          # full camera name in the compiled model
-HEAD_CAM_SPEC = dict(             # pose in the torso_link frame (x forward, y left, z up)
-    name="head_cam",
-    pos=[0.09, 0.0, 0.40],        # 1 cm in front of the face (head mesh: x <= 0.078, z 0.281..0.487)
-    xyaxes=[0, -1, 0, 0.643, 0, 0.766],  # looks forward, pitched 40 deg down
-    fovy=58.0,                    # vertical FOV in degrees (~ RealSense D435 depth)
-)
+HEAD_CAM = "g1/head_cam"          # camera name in sim/office_g1.xml ("head_cam" in the robot-only model)
 CAM_W, CAM_H = 640, 480           # recommended render size (D435-like)
-SPAWN_XY, SPAWN_YAW_DEG = (0.7, 3.6), 90.0   # site "robot_spawn" in the kitchen, facing north (+y)
+SPAWN_XY, SPAWN_YAW_DEG = (0.7, 3.6), 90.0   # same as frame "g1_spawn" in office_g1.xml (facing north)
 STAND_HEIGHT = 0.79               # pelvis height of the Menagerie "stand" keyframe
 
 
-def build_spec(spawn_xy=SPAWN_XY, yaw_deg=SPAWN_YAW_DEG):
-    spec = mujoco.MjSpec.from_file(OFFICE_XML)
-    robot = mujoco.MjSpec.from_file(G1_XML)
-    robot.body("torso_link").add_camera(**HEAD_CAM_SPEC)
-    frame = spec.worldbody.add_frame(pos=[spawn_xy[0], spawn_xy[1], 0.0], euler=[0, 0, yaw_deg])
-    frame.attach_body(robot.body("pelvis"), PREFIX, "")
-    return spec
-
-
-def build_model(**kw):
-    return build_spec(**kw).compile()
+def build_model(path=OFFICE_G1_XML):
+    return mujoco.MjModel.from_xml_path(path)
 
 
 def reset_to_stand(m, d, xy=SPAWN_XY, yaw_deg=SPAWN_YAW_DEG):
