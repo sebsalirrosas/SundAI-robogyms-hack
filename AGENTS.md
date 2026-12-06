@@ -9,9 +9,18 @@ usando su cámara de cabeza, lo agarra y lo lleva al escritorio (`target_glass`)
   - Windows (PowerShell): `.venv\Scripts\Activate.ps1`  ·  Git Bash: `source .venv/Scripts/activate`
   - Linux / macOS: `source .venv/bin/activate`
   - Si no existe: `python -m venv .venv` y luego `python -m pip install -r requirements.txt`
-- Escena de la oficina: `sim/office.xml` (ver `sim/README.md` para plano y nombres).
-- Robot: `models/mujoco_menagerie/unitree_g1/g1_with_hands.xml` (Menagerie, commit 526cc49, BSD-3).
-  **No editar los archivos de Menagerie**; todo se agrega por código en `sim/g1_scene.py`.
+## Modelos (todo es MJCF puro: se puede abrir con cualquier herramienta, sin Python)
+| Archivo | Qué es |
+|---|---|
+| `sim/office.xml` | Oficina sola (ver `sim/README.md` para plano y nombres) |
+| `sim/office_g1.xml` | **Oficina + G1 con cámara** (escena principal para la tarea; nombres del robot con prefijo `g1/`) |
+| `models/unitree_g1_headcam/g1_with_hands_headcam.xml` | G1 con manos + cámara `head_cam`, para reutilizar el robot en otros proyectos |
+| `models/unitree_g1_headcam/scene_headcam.xml` | El mismo robot sobre un piso simple |
+| `models/mujoco_menagerie/unitree_g1/` | Modelo original de Menagerie (commit 526cc49, BSD-3). **No editar.** |
+
+`models/unitree_g1_headcam/` es **generado** por `sim/tools/make_g1_headcam.py` a partir de Menagerie
+(copia + 2 cambios: ruta de mallas y la línea `<camera>`). Para cambiar la cámara, editar `HEAD_CAM` en ese
+script y volver a correrlo; no editar el XML generado a mano.
 
 ## Cargar oficina + G1 + cámara
 Si tu script no está en la raíz del repo, agrega la raíz al path de forma relativa (sin rutas absolutas):
@@ -22,7 +31,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))  # parents[
 ```python
 import mujoco
 from sim.g1_scene import build_model, reset_to_stand, render_head_rgbd, pixel_to_world, world_to_pixel, camera_intrinsics
-m = build_model()                      # oficina + G1 en robot_spawn (0.7, 3.6) mirando al norte
+m = build_model()                      # = mujoco.MjModel.from_xml_path("sim/office_g1.xml")
 d = mujoco.MjData(m)
 reset_to_stand(m, d, xy=(1.60, 4.00), yaw_deg=90)   # pose "stand" frente al vaso
 rgb, depth = render_head_rgbd(m, d)    # rgb uint8 480x640x3, depth float32 480x640 [m]
@@ -31,8 +40,9 @@ rgb, depth = render_head_rgbd(m, d)    # rgb uint8 480x640x3, depth float32 480x
 - El keyframe `g1/stand` guarda la base en el origen mirando a +x: **usar `reset_to_stand`**, que coloca la base en (xy, yaw) a z = 0.79.
 
 ## La cámara de cabeza `g1/head_cam`
-El modelo de Menagerie **no trae cámara** (solo IMUs). Se agrega en `sim/g1_scene.py` (`HEAD_CAM_SPEC`)
-emulando la RealSense D435 de la cara del G1 real.
+El modelo de Menagerie **no trae cámara** (solo IMUs). La cámara está **declarada en el XML del robot**
+`models/unitree_g1_headcam/g1_with_hands_headcam.xml` (dentro de `<body name="torso_link">`), emulando la
+RealSense D435 de la cara del G1 real. Nombre: `head_cam` en el modelo del robot solo, `g1/head_cam` en `sim/office_g1.xml`.
 
 | Propiedad | Valor |
 |---|---|
@@ -60,12 +70,12 @@ Se mueve con el torso: la pose en el mundo **cambia en cada paso**. Leerla siemp
 - **La profundidad mide la superficie frontal del vaso, no su centro**: al centro del vaso le faltan ~4 cm
   (radio 0.036 m). Corregir avanzando el radio en la dirección horizontal del rayo, o usar los píxeles del borde.
 - El vaso es casi transparente; **segmentar el agua** (celeste, rgba ≈ 0.55 0.75 0.95) en HSV. Con el robot en
-  (1.60, 4.00) mirando al norte, el agua aparece cerca del centro superior (~u 318, v 168; ~5000 píxeles).
+  (1.60, 4.00) mirando al norte, el agua aparece cerca del centro superior (OpenCV HSV 90–115: ~3900 píxeles, centroide ≈ (319, 158)).
 - Distractores cercanos: vasos de papel (cilindro beige, arriba a la izquierda), jabón azul junto al lavadero
   (x = 2.62), frigobar acero y la sombra del robot (abajo).
 - `render_head_rgbd` oculta **todos los sites** (marcadores `glass_spawn`, `target_glass`, `robot_spawn` son discos
   de color que contaminarían la segmentación), los colisionadores del G1 (grupo 3) y los techos (grupo 4).
-  Los mallas visuales del G1 están en el grupo 2 (no ocultarlo: se verían desaparecer las manos).
+  Las mallas visuales del G1 están en el grupo 2 (no ocultarlo: se verían desaparecer las manos).
 - Detectar con el robot **quieto**: caminando la cámara oscila.
 
 ## Verdad de referencia (para evaluar la detección, no para usarla en la política)
@@ -76,7 +86,9 @@ Se mueve con el torso: la pose en el mundo **cambia en cada paso**. Leerla siemp
 
 ## Comandos útiles
 ```
-python sim/g1_scene.py        # renderiza sim/renders/g1_head_cam_rgb.png y _depth.png + autocheck
-python sim/tools/check_scene.py   # estabilidad física del vaso (sin robot)
-python sim/view.py            # visor interactivo (solo oficina)
+python -m mujoco.viewer --mjcf=sim/office_g1.xml   # visor: oficina + G1 (el robot cae sin controlador)
+python sim/view.py                  # visor: solo oficina
+python sim/g1_scene.py              # renderiza sim/renders/g1_head_cam_rgb.png y _depth.png + autocheck
+python sim/tools/check_scene.py     # estabilidad física del vaso (sin robot)
+python sim/tools/make_g1_headcam.py # regenera models/unitree_g1_headcam/ (tras cambiar la cámara o actualizar Menagerie)
 ```
