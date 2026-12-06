@@ -30,6 +30,7 @@
       <site name="water_glass_bottom" pos="0 0 -0.06" size="0.006" group="3"/>
     </body>
     <site name="glass_spawn" class="marker" pos="1.6 4.56 0.921" type="cylinder" size="0.05 0.001" rgba="0.2 0.4 1 0.4"/>
+    <site name="stop_counter" class="marker" type="box" pos="1.5 4.2 0.001" euler="0 0 90" size="0.18 0.03 0.001" rgba="1 0.8 0.1 0.6"/>
     <camera name="cam_parte1" pos="1.75 3 1.55" xyaxes="1 -0 0 0 0.3304 0.9439" fovy="80"/>
   </worldbody>
 </mujoco>

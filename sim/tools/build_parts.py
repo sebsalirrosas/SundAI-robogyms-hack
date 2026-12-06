@@ -69,6 +69,12 @@ def write(fname, header, assets, world):
     print("wrote", fname)
 
 
+def stop_site(name, xy, yaw_deg):
+    """Floor marker for a robot stop pose: site origin = pelvis xy at z=0, local +x = heading (yellow bar)."""
+    return (f'<site name="{name}" class="marker" type="box" pos="{f((xy[0], xy[1], 0.001))}" '
+            f'euler="0 0 {yaw_deg:g}" size="0.18 0.03 0.001" rgba="1 0.8 0.1 0.6"/>')
+
+
 # ---------------------------------------------------------------- reusable furniture
 def office_chair(name, pos, yaw, seat_mat="mat_fabric_black"):
     """Swivel office chair facing local +x. Seat top at z=0.50."""
@@ -165,6 +171,11 @@ def kitchen_counter():
     w.append(body("water_glass", gpos, glass))
     w.append(f'<site name="glass_spawn" class="marker" pos="{f((gpos[0], gpos[1], TOP + 0.001))}" '
              f'type="cylinder" size="0.05 0.001" rgba="0.2 0.4 1 0.4"/>')
+    # Robot stop pose to GRASP the glass (pelvis xy on the floor, local +x = heading). Derived from the
+    # Menagerie G1 "stand" pose: body sticks out 0.125 m ahead of the pelvis below 0.92 m (feet) -> pelvis
+    # 0.18 m from the counter edge (y = 4.38); right shoulder (0.10 m right of pelvis) right behind the glass
+    # -> shoulder->glass 0.37 m (arm reach ~0.48 m). Facing north.
+    w.append(stop_site("stop_counter", (gpos[0] - 0.10, 4.20), 90))
     w.append(camera("cam_parte1", (1.75, 3.0, 1.55), (1.75, 5.0, 0.85), 80))
     write("kitchen_counter.xml", "parte 1: kitchen counter + glass of water", [], w)
 
@@ -294,8 +305,15 @@ def open_office():
     w.append(body("off_jacket", (east_x, -6.9, 0), [
         geom(None, "deco", type="ellipsoid", pos=(-0.2, 0, 0.62), size=(0.08, 0.22, 0.2), material="mat_fabric_black")], 180))
 
-    # target: free spot on the east row, middle desk, in front of the person in the green shirt
-    tx, ty = x1 - 0.25, -5.35
+    # Robot stop pose to PLACE the glass: in the free gap between the two seated people of the east row
+    # (chairs at y=-5.5 and y=-4.1; robot is 0.56 m wide with arms), facing west. At desk-top height the
+    # body sticks out only 0.026 m (feet go under the desk) -> pelvis 0.09 m from the desk edge (x = -6.7).
+    # The desk leg at y=-4.8 ends up between the feet.
+    sx, sy = x1 + 0.09, -4.80
+    w.append(stop_site("stop_desk", (sx, sy), 180))
+    # target: free desk spot 0.30 m ahead of the right shoulder (0.10 m right of the pelvis = +y when facing
+    # west) -> shoulder->target 0.40 m. Between the green-shirt and the white-tank-top person.
+    tx, ty = sx - 0.30, sy + 0.10
     w.append(f'<site name="target_glass" class="marker" pos="{f((tx, ty, DESK + 0.001))}" type="cylinder" size="0.06 0.001" rgba="0.1 0.9 0.2 0.5"/>')
 
     w.append(camera("cam_parte4", (-1.6, -1.6, 1.55), (-10.5, -5.8, 0.9), 70))

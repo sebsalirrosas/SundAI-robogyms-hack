@@ -172,7 +172,8 @@
     <body name="off_jacket" pos="-6.25 -6.9 0" euler="0 0 180">
       <geom class="deco" type="ellipsoid" pos="-0.2 0 0.62" size="0.08 0.22 0.2" material="mat_fabric_black"/>
     </body>
-    <site name="target_glass" class="marker" pos="-6.95 -5.35 0.751" type="cylinder" size="0.06 0.001" rgba="0.1 0.9 0.2 0.5"/>
+    <site name="stop_desk" class="marker" type="box" pos="-6.61 -4.8 0.001" euler="0 0 180" size="0.18 0.03 0.001" rgba="1 0.8 0.1 0.6"/>
+    <site name="target_glass" class="marker" pos="-6.91 -4.7 0.751" type="cylinder" size="0.06 0.001" rgba="0.1 0.9 0.2 0.5"/>
     <camera name="cam_parte4" pos="-1.6 -1.6 1.55" xyaxes="-0.4268 0.9044 0 -0.0596 -0.02813 0.9978" fovy="70"/>
     <camera name="cam_parte5" pos="-3.6 -5.2 1.55" xyaxes="-0.1009 0.9949 0 -0.09991 -0.01014 0.9949" fovy="72"/>
   </worldbody>

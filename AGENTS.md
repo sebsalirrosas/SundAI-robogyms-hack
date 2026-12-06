@@ -82,13 +82,29 @@ Se mueve con el torso: la pose en el mundo **cambia en cada paso**. Leerla siemp
 - Vaso: cuerpo `water_glass` (joint libre `water_glass_joint`), centro inicial (1.60, 4.56, 0.98), radio 0.036 m,
   alto 0.12 m. Sites: `water_glass_center`, `water_glass_top`, `water_glass_bottom`.
 - Superficie de la encimera z = 0.92; frente de la encimera y = 4.38. Escritorio destino: site `target_glass`
-  (-6.95, -5.35, 0.751).
+  (-6.91, -4.70, 0.751), entre la persona de polo verde y la de camiseta blanca (lado este del escritorio).
+
+## Puntos de parada del robot (sites en el piso, definidos en `sim/tools/build_parts.py`)
+| Site | Pelvis (x, y) | Mira hacia | Para qué | Hombro der. → objeto |
+|---|---|---|---|---|
+| `robot_spawn` | (0.70, 3.60) | norte (+y) | inicio | — |
+| `stop_counter` | (1.50, 4.20) | norte (+y), yaw 90° | agarrar `water_glass` | 0.37 m |
+| `stop_desk` | (-6.61, -4.80) | oeste (−x), yaw 180° | dejar el vaso en `target_glass` | 0.40 m |
+
+- Origen del site = posición xy de la pelvis; su eje x local = hacia dónde mira el robot (barra amarilla).
+  Leer con `site_pose(m, "stop_counter")` → `((x, y), yaw_deg)`; `reset_to_stand(m, d, *site_pose(m, "stop_desk"))`.
+- Elegidos con la geometría del G1 en pose stand: bajo 0.92 m el cuerpo sobresale 0.125 m delante de la pelvis
+  (pies) y a la altura del escritorio solo 0.026 m (los pies entran bajo el escritorio); ancho con brazos 0.56 m;
+  hombro derecho a 0.10 m a la derecha de la pelvis y 1.08 m de alto; alcance del brazo ≈ 0.48 m.
+- Validado (`python sim/g1_scene.py`): sin penetraciones con muebles/personas en ambas paradas y el objeto
+  (vaso / destino) dentro de la imagen de `head_cam`. Margen lateral en `stop_desk` ≈ 0.12 m por lado: llegar
+  alineado (yaw ≈ 180°) y por el este.
 
 ## Comandos útiles
 ```
 python -m mujoco.viewer --mjcf=sim/office_g1.xml   # visor: oficina + G1 (el robot cae sin controlador)
 python sim/view.py                  # visor: solo oficina
-python sim/g1_scene.py              # renderiza sim/renders/g1_head_cam_rgb.png y _depth.png + autocheck
+python sim/g1_scene.py              # valida las paradas + renderiza head_cam en stop_counter (sim/renders/g1_head_cam_*.png)
 python sim/tools/check_scene.py     # estabilidad física del vaso (sin robot)
 python sim/tools/make_g1_headcam.py # regenera models/unitree_g1_headcam/ (tras cambiar la cámara o actualizar Menagerie)
 ```
