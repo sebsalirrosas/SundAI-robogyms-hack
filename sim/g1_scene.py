@@ -4,7 +4,7 @@ The Menagerie model (models/mujoco_menagerie/unitree_g1/g1_with_hands.xml) has N
 camera, so we add one here with MjSpec (the downloaded files are left untouched).
 
 Usage (from the project root):
-    .venv/Scripts/python.exe sim/g1_scene.py            # renders RGB + depth from the head camera
+    python sim/g1_scene.py            # renders RGB + depth from the head camera
     from sim.g1_scene import build_model, reset_to_stand, render_head_rgbd, pixel_to_world
 """
 import os

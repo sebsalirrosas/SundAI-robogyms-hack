@@ -1,11 +1,11 @@
 """Offscreen renderer for the office scene.
 
 Examples (run from the project root, SundAIHack/):
-  .venv/Scripts/python.exe sim/tools/render.py sim/office.xml --cams all
-  .venv/Scripts/python.exe sim/tools/render.py sim/office.xml --cams cam_parte1,cam_parte5
-  .venv/Scripts/python.exe sim/tools/render.py sim/office.xml --free=1.6,4.5,0.95,1.2,90,-25 --out sim/renders/glass_close.png
-  .venv/Scripts/python.exe sim/tools/render.py sim/office.xml --lookfrom=2,-1,1.5 --lookat=1.5,4.5,0.9 --fovy 70
-  .venv/Scripts/python.exe sim/tools/render.py sim/office.xml --cams cam_overview --groups 0,1,2,4 --sim 2
+  python sim/tools/render.py sim/office.xml --cams all
+  python sim/tools/render.py sim/office.xml --cams cam_parte1,cam_parte5
+  python sim/tools/render.py sim/office.xml --free=1.6,4.5,0.95,1.2,90,-25 --out sim/renders/glass_close.png
+  python sim/tools/render.py sim/office.xml --lookfrom=2,-1,1.5 --lookat=1.5,4.5,0.9 --fovy 70
+  python sim/tools/render.py sim/office.xml --cams cam_overview --groups 0,1,2,4 --sim 2
 
 NOTE: use the "--opt=value" form when a value starts with a minus sign.
 

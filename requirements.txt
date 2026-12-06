@@ -1,5 +1,5 @@
 # SundAIHack - office scene + Unitree G1 in MuJoCo
-# Install:  .venv/Scripts/python.exe -m pip install -r requirements.txt
+# Install:  python -m pip install -r requirements.txt
 # Robot model (not a pip package): models/mujoco_menagerie/unitree_g1  (MuJoCo Menagerie, commit 526cc49)
 mujoco==4.1.0
 numpy==2.5.5

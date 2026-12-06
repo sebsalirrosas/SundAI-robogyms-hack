@@ -1,6 +1,6 @@
 """Sanity check: compiles the scene, simulates a few seconds and verifies the glass rests stably.
 
-Run:  .venv/Scripts/python.exe sim/tools/check_scene.py [sim/office.xml]
+Run:  python sim/tools/check_scene.py [sim/office.xml]
 """
 import sys
 import time
@@ -8,7 +8,8 @@ import time
 import mujoco
 import numpy as np
 
-path = sys.argv[1] if len(sys.argv) > 1 else "sim/office.xml"
+import os
+path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "office.xml")
 m = mujoco.MjModel.from_xml_path(path)
 d = mujoco.MjData(m)
 mujoco.mj_forward(m, d)
