@@ -3,6 +3,12 @@
 Objetivo del proyecto: un Unitree G1 camina a la cocina, **detecta el vaso de agua con OpenCV**
 usando su cámara de cabeza, lo agarra y lo lleva al escritorio (`target_glass`).
 
+## Programa principal
+`python -m mission` (paquete `mission/`, ver `README.md` en la raíz): máquina de estados con la misión completa
+(caminar a la encimera → alinear → detectar → agarrar → levantar → retroceder → brazo en L → caminar al escritorio
+→ alinear → entregar), en el visor. Todo lo ajustable está en `mission/config.py`; la política de caminata está en
+`models/policies/unitree_rl_gym/motion.pt`. Las secciones de abajo documentan los módulos que usa.
+
 ## Entorno
 - Python 3.13 (versión probada) con las dependencias fijadas en `requirements.txt` (MuJoCo 4.1.0, numpy, OpenCV). Ejecutar los comandos desde la **raíz del repo**.
 - Activar el entorno virtual antes de cualquier comando:

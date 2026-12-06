@@ -1,6 +1,11 @@
-# SundAIHack - office scene + Unitree G1 in MuJoCo
-# Install:  python -m pip install -r requirements.txt
-# Robot model (not a pip package): models/mujoco_menagerie/unitree_g1  (MuJoCo Menagerie, commit 526cc49)
-mujoco==4.1.0
+# SundAIHack - un Unitree G1 lleva un vaso de agua en una oficina simulada (MuJoCo)
+# Instalar (con el entorno virtual activado):  python -m pip install -r requirements.txt
+# Linux sin GPU: torch más liviano con  --extra-index-url https://download.pytorch.org/whl/cpu
+# Modelos que NO son paquetes pip (ya incluidos en el repo):
+#   models/mujoco_menagerie/unitree_g1           robot G1 (MuJoCo Menagerie, commit 526cc49, BSD-3)
+#   models/policies/unitree_rl_gym/motion.pt     política de caminata (unitree_rl_gym, commit 276801e, BSD-3)
+mujoco==4.1.0             # simulador
 numpy==2.5.5
-opencv-python==5.1.0.95
+opencv-python==5.1.0.95   # detección del vaso (perception/)
+torch==2.15.0             # política de caminata (mission/, sim/deploy_office.py, sim/delivery_g1.py)
+PyYAML==6.0.4             # configuración de sim/deploy_office.py
