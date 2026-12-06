@@ -114,27 +114,3 @@ class Navigator:
                 next_log += c.log_period
         r.gait.command[:] = 0
         return result(False, f"tiempo agotado sin llegar a {name}")
-
-    def align(self, xy, heading, duration=0.5, settle=0.25):
-        """SIMULATION AID: with the base anchored, slide it to the exact stop pose (removes the few cm / degrees
-        left by the walking controller before using the arm). Returns the correction applied."""
-        r = self.robot
-        if not r.anchored:
-            r.hold()
-        before = (float(np.linalg.norm(np.asarray(xy) - r.xy)), math.degrees(wrap(math.radians(heading) - r.yaw)))
-        mid = r.anchor_mocap
-        p0, q0 = r.d.mocap_pos[mid].copy(), r.d.mocap_quat[mid].copy()
-        p1 = np.array([xy[0], xy[1], p0[2]])
-        a = math.radians(heading) / 2
-        q1 = np.array([math.cos(a), 0, 0, math.sin(a)])
-        if q0 @ q1 < 0:
-            q1 = -q1
-        n = max(1, int(duration / 0.02))
-        for k in range(1, n + 1):
-            u = k / n; u = u * u * (3 - 2 * u)
-            r.d.mocap_pos[mid] = (1 - u) * p0 + u * p1
-            q = (1 - u) * q0 + u * q1
-            r.d.mocap_quat[mid] = q / np.linalg.norm(q)
-            r.wait(0.02)
-        r.wait(settle)
-        return {"correccion_cm": round(before[0] * 100, 1), "correccion_rumbo_deg": round(before[1], 1)}

@@ -75,9 +75,6 @@ class MissionConfig:
     desk_tolerance: float = 0.085
     desk_max_speed: float = 0.18
     target_site: str = "target_glass"               # where the glass must end up
-    assisted_alignment: bool = True                 # SIMULATION AID: slide the anchored base to the exact stop pose
-    stand_mode: str = "balance"                     # standing still: "balance" = GR00T-WBC Balance policy (no anchor)
-                                                    #                 "anchor"  = SIMULATION AID (weld the pelvis)
     stand_settle: float = 1.0                       # [s] let the balance policy settle before using the arm
     place_clearance: float = 0.015                  # glass bottom above the desk when the hand opens [m]
     place_xy_tolerance: float = 0.05                # delivered glass vs target (detector) [m]

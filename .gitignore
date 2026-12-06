@@ -1,3 +1,6 @@
+# Private reference photos of the real office: never commit them
+Imagenes/
+
 sim/renders/
 # Byte-compiled / optimized / DLL files
 __pycache__/

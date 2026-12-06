@@ -78,8 +78,8 @@ class Robot:
     * balancing  - NVIDIA GR00T-WBC "Balance" policy keeps the robot standing still, NO anchor
                    (legs + waist; the arms stay free for the IK). `holding` is also True in this mode.
     * anchored   - SIMULATION AID: pelvis welded to a mocap anchor and legs frozen (the walking policy has no
-                   "stand still": with a zero command it keeps stepping and drifts). Used by the assisted
-                   alignment and by `stand_mode="anchor"`."""
+                   "stand still": with a zero command it keeps stepping and drifts). The mission never
+                   uses it: it only keeps the final scene still in the viewer once the mission is over."""
 
     def __init__(self, m, d, gait: GaitPolicy, viewer=None, speed=1.0, min_height=0.48, balance=None):
         self.m, self.d, self.gait = m, d, gait
@@ -108,10 +108,6 @@ class Robot:
     def yaw(self):
         w, x, y, z = self.base.qpos[3:7]
         return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
-
-    @property
-    def anchored(self):
-        return bool(self.d.eq_active[self.anchor_eq])
 
     # ---- leg modes
     def hold(self):

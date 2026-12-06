@@ -1,7 +1,7 @@
 <!--
   VALIDATION VARIANT of office.xml: the delivery desk is raised from 0.75 m to 0.85 m.
   The robot only knows the (x, y) of "target_glass"; it must measure the height with its camera.
-  SundAI office scene (simplified recreation from Imagenes/parte1..5).
+  SundAI office scene (simplified recreation from five private reference photos, not in the repo).
   Task context: a robot must carry the glass of water from the kitchen counter
   (body "water_glass") to the nearest desk with people (site "target_glass").
 -->

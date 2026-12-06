@@ -1,11 +1,13 @@
 """Mission state machine: from the kitchen spawn to the glass delivered on the desk.
 
-    INICIO -> CAMINAR_A_ENCIMERA -> ALINEAR_EN_ENCIMERA -> DETECTAR_VASO -> AGARRAR -> LEVANTAR
-           -> RETROCEDER -> BRAZO_EN_L -> CAMINAR_A_ESCRITORIO -> ALINEAR_EN_ESCRITORIO -> ENTREGAR -> COMPLETADA
+    INICIO -> CAMINAR_A_ENCIMERA -> PARAR_EN_ENCIMERA -> DETECTAR_VASO -> AGARRAR -> LEVANTAR
+           -> RETROCEDER -> BRAZO_EN_L -> CAMINAR_A_ESCRITORIO -> MEDIR_MESA -> ACERCARSE_AL_ESCRITORIO
+           -> PARAR_EN_ESCRITORIO -> ENTREGAR -> COMPLETADA
     any state that fails -> FALLIDA (the machine stops there and reports why)
 
 Each state is a method returning a StateResult. The machine itself only sequences, times and records them.
 """
+import math
 import time
 from dataclasses import dataclass, field
 from enum import Enum
@@ -13,7 +15,7 @@ from enum import Enum
 import numpy as np
 
 from mission.config import MissionConfig
-from mission.locomotion import Navigator
+from mission.locomotion import Navigator, wrap
 from mission.manipulation import carry_guard, place_glass
 from mission.runtime import MissionAbort, Robot
 from perception.surface import measure_surface
@@ -24,7 +26,7 @@ from sim.grasp import RightArmHand, carry_pose_L, detection_from_perception, gra
 class State(Enum):
     INICIO = "inicio"
     CAMINAR_A_ENCIMERA = "caminar a la encimera"
-    ALINEAR_EN_ENCIMERA = "alinear frente al vaso"
+    PARAR_EN_ENCIMERA = "parar frente al vaso"
     DETECTAR_VASO = "detectar el vaso"
     AGARRAR = "agarrar el vaso"
     LEVANTAR = "levantar el vaso"
@@ -33,15 +35,15 @@ class State(Enum):
     CAMINAR_A_ESCRITORIO = "caminar al escritorio"
     MEDIR_MESA = "medir la mesa con la cámara"
     ACERCARSE_AL_ESCRITORIO = "acercarse al escritorio"
-    ALINEAR_EN_ESCRITORIO = "alinear en el escritorio"
+    PARAR_EN_ESCRITORIO = "parar en el escritorio"
     ENTREGAR = "entregar el vaso"
     COMPLETADA = "misión completada"
     FALLIDA = "misión fallida"
 
 
-SEQUENCE = [State.CAMINAR_A_ENCIMERA, State.ALINEAR_EN_ENCIMERA, State.DETECTAR_VASO, State.AGARRAR,
+SEQUENCE = [State.CAMINAR_A_ENCIMERA, State.PARAR_EN_ENCIMERA, State.DETECTAR_VASO, State.AGARRAR,
             State.LEVANTAR, State.RETROCEDER, State.BRAZO_EN_L, State.CAMINAR_A_ESCRITORIO, State.MEDIR_MESA,
-            State.ACERCARSE_AL_ESCRITORIO, State.ALINEAR_EN_ESCRITORIO, State.ENTREGAR]
+            State.ACERCARSE_AL_ESCRITORIO, State.PARAR_EN_ESCRITORIO, State.ENTREGAR]
 
 
 @dataclass
@@ -115,22 +117,20 @@ class Mission:
         return StateResult(res.ok, res.reason, res.info())
 
     def _stand(self):
-        """Stand still before perceiving / using the arm: GR00T Balance policy (default) or the anchor (sim aid)."""
-        if self.cfg.stand_mode == "anchor":
-            self.robot.hold()
-            return "anclado (ayuda de simulación)"
+        """Stand still before perceiving / using the arm: GR00T Balance policy, no anchor."""
         self.robot.balance()
         self.robot.wait(self.cfg.stand_settle)
         return "de pie con la política Balance (sin anclaje)"
 
-    def _align(self, site):
-        if not self.cfg.assisted_alignment:
-            how = self._stand()
-            return StateResult(True, f"quieto en el sitio, {how}")
+    def _stop(self, site):
+        """Stand still where the walk ended (no correction of the base) and report the error left by the
+        walking controller with respect to the stop pose."""
+        how = self._stand()
         xy, heading = site_pose(self.m, site)
-        info = self.nav.align(xy, heading)
-        how = self._stand() if self.cfg.stand_mode != "anchor" else "anclado"
-        return StateResult(True, f"alineado (ayuda de simulación: desliza la base anclada), luego {how}", info)
+        r = self.robot
+        info = {"error_cm": round(float(np.linalg.norm(np.asarray(xy) - r.xy)) * 100, 1),
+                "error_rumbo_deg": round(math.degrees(wrap(math.radians(heading) - r.yaw)), 1)}
+        return StateResult(True, f"quieto donde terminó la caminata, {how}", info)
 
     @staticmethod
     def _from_report(report):
@@ -146,8 +146,8 @@ class Mission:
             return StateResult(False, res.reason, res.info())
         return self._walk(c.counter_site, c.counter_site, tolerance=c.counter_tolerance)
 
-    def _state_alinear_en_encimera(self):
-        return self._align(self.cfg.counter_site)
+    def _state_parar_en_encimera(self):
+        return self._stop(self.cfg.counter_site)
 
     def _state_detectar_vaso(self):
         self.robot.wait(0.3)
@@ -237,8 +237,8 @@ class Mission:
         return self._walk(c.desk_site, c.desk_site, tolerance=c.desk_tolerance, max_speed=c.desk_max_speed,
                           guard=carry_guard(self.arm))
 
-    def _state_alinear_en_escritorio(self):
-        return self._align(self.cfg.desk_site)
+    def _state_parar_en_escritorio(self):
+        return self._stop(self.cfg.desk_site)
 
     def _state_entregar(self):
         """Re-measure the desk from close by (falls back to the MEDIR_MESA value), then place the glass."""

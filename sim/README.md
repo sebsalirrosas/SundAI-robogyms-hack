@@ -2,7 +2,7 @@
 
 > Programa principal del proyecto: `python -m mission` (ver el `README.md` de la raíz).
 
-Recreación simple (primitivas + colores planos) del recorrido en `Imagenes/`, pensada para
+Recreación simple (primitivas + colores planos) de una oficina real a partir de fotos de referencia (privadas, no incluidas en el repo), pensada para
 entrenar un robot que lleve el vaso de agua de la cocina al escritorio.
 
 | Parte | Qué hay | Archivo |

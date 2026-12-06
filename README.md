@@ -3,11 +3,27 @@
 A **Unitree G1** humanoid with hands walks to the kitchen, **finds a glass of water with its head camera**
 (OpenCV), **grasps** it, lifts it, steps back, carries it with the **arm folded in an "L"** to the desk where the
 team works, **measures the desk height with the camera** and **puts the glass down**. Everything runs in a
-simplified recreation of the real office built from photos (`Imagenes/`).
+simplified recreation of a real office, modelled from reference photos (private, not included in the repo).
 
 ![Full mission (GIF, ~5x speed)](docs/media/mission.gif)
 
-Full video (H.264, 2x speed, 69 s): [`docs/media/mission.mp4`](docs/media/mission.mp4)
+Full video **with sound** (H.264, 2x speed, 70 s): [`docs/media/mission.mp4`](docs/media/mission.mp4). It opens
+with someone at the desk calling for a drink — «¡Peter, mi coñac!», a nod to the Peruvian TV series *Al fondo hay
+sitio* (synthetic voice).
+
+## The mission in six frames
+
+| | | |
+|:-:|:-:|:-:|
+| ![Detect](docs/img/mission_1_detect.png) | ![Grasp](docs/img/mission_2_grasp.png) | ![Carry](docs/img/mission_3_carry.png) |
+| **1 · Detect** — the head camera finds the glass on the counter (OpenCV) | **2 · Grasp** — the Dex3 hand wraps it, by inverse kinematics | **3 · Carry** — walks across the office with the arm folded in an "L" |
+| ![Measure](docs/img/mission_4_measure.png) | ![Place](docs/img/mission_5_place.png) | ![Delivered](docs/img/mission_6_delivered.png) |
+| **4 · Measure** — stops and measures the desk height with the depth camera | **5 · Place** — lowers the glass slowly until it touches the desk | **6 · Delivered** — opens the hand, pulls it away and checks the glass with the camera |
+
+The path the robot actually walked, drawn on a top view of the office (start in the kitchen, pick-up at the
+counter, delivery at the desk):
+
+![Top view of the office with the walked path](docs/img/route.png)
 
 ## Run
 
@@ -25,8 +41,6 @@ python -m mission            # full mission in the MuJoCo viewer  <- the main pr
 | `--cam` | also open the robot's camera with the glass detection |
 | `--from-counter` | start standing in front of the glass (skips the first walk) |
 | `--stop-after STATE` | stop after a state (e.g. `LEVANTAR`) |
-| `--no-assist` | no assisted alignment at the stops (shows the real error of the walking controller) |
-| `--anchor-stand` | stand still by anchoring the pelvis (simulation aid) instead of the Balance policy |
 | `--high-desk` | validation scene with the delivery desk raised to 0.85 m (`sim/office_g1_highdesk.xml`) |
 | `--headless` | no window, console only (quick checks, ~10 s) |
 
@@ -34,15 +48,16 @@ In the viewer the camera follows the robot and the **current state** is shown at
 a report per state and a final summary. If a state fails the mission stops there, explains why and leaves the
 scene open for inspection. Close the window to quit.
 
-Record the video yourself: `python -m mission.record` (accepts the same options; writes `docs/media/`).
+Record the video yourself: `python -m mission.record` (accepts the same options; writes `docs/media/`). The intro
+voice is `docs/media/intro_voice.wav`: replace it to change the voice, delete it to record without the intro.
 
 ## State machine (`mission/states.py`)
 
 ```mermaid
 stateDiagram-v2
     [*] --> CAMINAR_A_ENCIMERA
-    CAMINAR_A_ENCIMERA --> ALINEAR_EN_ENCIMERA
-    ALINEAR_EN_ENCIMERA --> DETECTAR_VASO
+    CAMINAR_A_ENCIMERA --> PARAR_EN_ENCIMERA
+    PARAR_EN_ENCIMERA --> DETECTAR_VASO
     DETECTAR_VASO --> AGARRAR
     AGARRAR --> LEVANTAR
     LEVANTAR --> RETROCEDER
@@ -50,8 +65,8 @@ stateDiagram-v2
     BRAZO_EN_L --> CAMINAR_A_ESCRITORIO
     CAMINAR_A_ESCRITORIO --> MEDIR_MESA
     MEDIR_MESA --> ACERCARSE_AL_ESCRITORIO
-    ACERCARSE_AL_ESCRITORIO --> ALINEAR_EN_ESCRITORIO
-    ALINEAR_EN_ESCRITORIO --> ENTREGAR
+    ACERCARSE_AL_ESCRITORIO --> PARAR_EN_ESCRITORIO
+    PARAR_EN_ESCRITORIO --> ENTREGAR
     ENTREGAR --> [*]
     note right of AGARRAR : a failing state -> FALLIDA (mission failed)
 ```
@@ -61,7 +76,7 @@ State names are in Spanish (the team's language); this table translates them.
 | State | What it does | How it is validated |
 |---|---|---|
 | CAMINAR_A_ENCIMERA (walk to the counter) | walking policy to `stop_counter`, facing the glass | position / heading error |
-| ALINEAR_EN_ENCIMERA (stop) | corrects the last ~5 cm* and stands still with the **Balance** policy (no anchor) | — |
+| PARAR_EN_ENCIMERA (stop) | stands still where the walk ended, with the **Balance** policy (no anchor, no correction of the base) | reports the error left by the walk (~5 cm, ~3°) |
 | DETECTAR_VASO (detect the glass) | head camera + OpenCV → center, radius, height, support surface | glass found and upright |
 | AGARRAR (grasp) | right arm by inverse kinematics, the Dex3 hand wraps the glass | fingers stopped + the camera sees the glass between the fingers |
 | LEVANTAR (lift) | lifts 6 cm | the camera sees the glass rim go up |
@@ -70,30 +85,32 @@ State names are in Spanish (the team's language); this table translates them.
 | CAMINAR_A_ESCRITORIO (walk to the desk) | route through the kitchen and the corridor to ~1.2 m from the destination, facing it | the glass stays in the hand the whole way |
 | MEDIR_MESA (measure the desk) | stops and **measures the desk height with the camera** (only x, y of the destination are known); raises the glass above it if needed | a flat surface is found around the destination |
 | ACERCARSE_AL_ESCRITORIO (approach) | last meters to `stop_desk` | the glass stays in the hand |
-| ALINEAR_EN_ESCRITORIO (stop) | same as at the counter* | — |
+| PARAR_EN_ESCRITORIO (stop) | same as at the counter | reports the error left by the walk (~10 cm, ~3°) |
 | ENTREGAR (place) | re-measures the desk, lowers the glass and does the last centimeters slowly until contact (the hand stops following the command), opens the hand and pulls it away | the camera sees the glass standing on the desk at the destination |
 
 Validations only use signals a real robot also has (camera, finger encoders, arm kinematics); the `sim_*` values in
 the reports are simulator ground truth, for information only.
 
-\* **Simulation aid** (does not exist on the real robot): at the two stops the base, anchored for an instant, slides
-to the exact stop pose. `--no-assist` shows what happens without it — the mission still completes.
+**No simulation aids:** the robot's base is never anchored nor moved by the simulator. The only assumption is that
+the robot knows its own position (precise localization) and the positions where it has to stop. The walk leaves it
+a few centimeters off each stop; the camera and the arm absorb that error.
 
 **Standing still** uses NVIDIA's **GR00T-WholeBodyControl Balance** policy (`mission/balance.py`): no anchor, it
 controls legs and waist while the arm works. The Unitree walking policy cannot stand still (with a zero command it
-keeps stepping). The old anchor is still available with `--anchor-stand`.
+keeps stepping).
 
 **Unknown height (z):** the pick-up uses the glass and counter heights measured by the detector, and the delivery
 measures the desk height with the camera (`perception/surface.py`). `--high-desk` validates it by raising the desk
 from 0.75 m to 0.85 m without changing anything else.
 
+![What the head camera sees at the pick-up and at the delivery](docs/img/perception.png)
+
 ## Current status
 
 | Variant | Result | Desk height measured / real | Glass placed: error (camera / ground truth), tilt |
 |---|---|---|---|
-| `python -m mission` | complete (~136 s simulated) | 0.750 / 0.750 m | 14 mm / 14 mm, 0.0° |
-| `--no-assist` (no anchor, no assisted stops) | complete | 0.750 / 0.750 m | 10 mm / 8 mm, 0.0° |
-| `--high-desk` (desk at 0.85 m) | complete | 0.850 / 0.850 m | 15 mm / 17 mm, 0.0° |
+| `python -m mission` | complete (~132 s simulated) | 0.750 / 0.750 m | 10 mm / 8 mm, 0.0° |
+| `--high-desk` (desk at 0.85 m) | complete | 0.850 / 0.850 m | 14 mm / 14 mm, 0.0° |
 
 Known limits:
 
@@ -117,15 +134,13 @@ Known limits:
 | `sim/grasp.py` | grasp, lift and L pose with the Dex3 hand (own inverse kinematics) |
 | `sim/` | office scene (`office.xml`, `office_g1.xml`, high-desk variants), generator `sim/tools/build_parts.py`, utilities ([README](sim/README.md)) |
 | `models/` | G1 from MuJoCo Menagerie (+ variant with head camera and grasp site), walking and balance policies |
-| `docs/` | images and the mission video |
-| `Imagenes/` | photos of the real office used as reference |
+| `docs/` | README images (`python docs/make_images.py` regenerates them from the simulation) and the mission video (`python -m mission.record`) |
 | `AGENTS.md` | detailed technical documentation (camera, module contracts, stops, validations) |
 
-The office is generated by `sim/tools/build_parts.py`: kitchen counter with the glass (photo 1), high bar table
-(photo 2), glass meeting room (photo 3), the nearest desk cluster with people and the column with the signs
-(photos 4–5), plus context from the same photos — window facade with the city below, a second desk cluster,
-people talking by the window, the lounge with the round rug and the cube shelf, the corridor column, the column
-with the fire extinguisher, the glass offices (including the "Despacho" with trophies) and the linear lamps.
+The office is generated by `sim/tools/build_parts.py`: the kitchen counter with the glass, the high bar table, the
+glass meeting room, the desk cluster with people and the column with the signs, plus context around them — window
+facade with the city below, a second desk cluster, people talking by the window, the lounge with the round rug and
+the cube shelf, the corridor column, the column with the fire extinguisher, the glass offices and the linear lamps.
 
 Older partial demos, useful to debug one part: `python sim/view_pick.py` (grasp with a drag instead of walking),
 `python perception/viewer.py` (live detection), `python sim/view.py` (the office only).

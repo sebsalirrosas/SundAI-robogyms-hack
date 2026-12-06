@@ -14,6 +14,7 @@ from pathlib import Path
 import mujoco
 import mujoco.viewer
 
+from mission.balance import BalancePolicy
 from mission.config import MissionConfig, GaitConfig
 from mission.runtime import GaitPolicy, Robot
 from mission.states import SEQUENCE, Mission, State
@@ -30,12 +31,8 @@ def parse_args(argv=None):
     p.add_argument("--from-counter", action="store_true",
                    help="empezar de pie en stop_counter (salta la caminata inicial)")
     p.add_argument("--stop-after", choices=names, help="detener la misión después de este estado")
-    p.add_argument("--no-assist", action="store_true",
-                   help="sin alineación asistida en las paradas (muestra el error real de la caminata)")
     p.add_argument("--high-desk", action="store_true",
                    help="escena de validación con el escritorio elevado a 0.85 m (sim/office_g1_highdesk.xml)")
-    p.add_argument("--anchor-stand", action="store_true",
-                   help="quedarse quieto anclando la pelvis (ayuda de simulación) en vez de la política Balance")
     p.add_argument("--cam", action="store_true", help="ventana extra con la cámara del robot y la detección")
     p.add_argument("--policy", type=Path, default=None, help="ruta alternativa a la política de caminata (motion.pt)")
     args = p.parse_args(argv)
@@ -83,8 +80,7 @@ def main(argv=None):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     args = parse_args(argv)
-    cfg = MissionConfig(assisted_alignment=not args.no_assist, stand_mode="anchor" if args.anchor_stand else "balance",
-                        gait=GaitConfig(**({"policy_path": args.policy} if args.policy else {})))
+    cfg = MissionConfig(gait=GaitConfig(**({"policy_path": args.policy} if args.policy else {})))
 
     from perception.glass_perception import GlassPerception
     from sim.grasp import RightArmHand
@@ -98,17 +94,13 @@ def main(argv=None):
             viewer.cam.trackbodyid = m.body("g1/pelvis").id
             viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = 3.2, 225, -28
             viewer.sync()
-        balance = None
-        if cfg.stand_mode == "balance":
-            from mission.balance import BalancePolicy
-            balance = BalancePolicy(m)
-        robot = Robot(m, d, gait, viewer, args.speed, cfg.gait.min_pelvis_height, balance=balance)
+        robot = Robot(m, d, gait, viewer, args.speed, cfg.gait.min_pelvis_height, balance=BalancePolicy(m))
         perception = GlassPerception(m, d)
         if args.cam and viewer is not None:
             robot.hooks.append(camera_window_hook(perception))
         arm = RightArmHand(m, d, step_fn=robot.step)
         mission = Mission(robot, arm, perception, cfg, log=log.info)
-        start = State.ALINEAR_EN_ENCIMERA if args.from_counter else State.CAMINAR_A_ENCIMERA
+        start = State.PARAR_EN_ENCIMERA if args.from_counter else State.CAMINAR_A_ENCIMERA
         stop = State[args.stop_after] if args.stop_after else None
         try:
             ok = mission.run(start, stop)

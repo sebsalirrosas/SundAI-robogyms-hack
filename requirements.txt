@@ -12,5 +12,5 @@ torch==2.15.0             # política de caminata (mission/, sim/deploy_office.p
 PyYAML==6.0.4             # configuración de sim/deploy_office.py
 onnxruntime==1.32.0       # política de equilibrio Balance (mission/balance.py)
 # optional, only to record the video (python -m mission.record)
-imageio-ffmpeg==0.8.2     # H.264 MP4 (bundles ffmpeg)
-pillow==13.0.0            # animated GIF for the README
+imageio-ffmpeg==0.8.2     # H.264 MP4 + intro voice (bundles ffmpeg)
+pillow==13.0.0            # animated GIF for the README, caption of the video intro

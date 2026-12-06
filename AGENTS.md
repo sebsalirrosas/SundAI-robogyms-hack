@@ -5,8 +5,8 @@ usando su cámara de cabeza, lo agarra y lo lleva al escritorio (`target_glass`)
 
 ## Programa principal
 `python -m mission` (paquete `mission/`, ver `README.md` en la raíz): máquina de estados con la misión completa
-(caminar a la encimera → alinear → detectar → agarrar → levantar → retroceder → brazo en L → caminar al escritorio
-→ alinear → entregar), en el visor. Todo lo ajustable está en `mission/config.py`; la política de caminata está en
+(caminar a la encimera → parar → detectar → agarrar → levantar → retroceder → brazo en L → caminar al escritorio
+→ medir la mesa → acercarse → parar → entregar), en el visor. Todo lo ajustable está en `mission/config.py`; la política de caminata está en
 `models/policies/unitree_rl_gym/motion.pt`. Las secciones de abajo documentan los módulos que usa.
 
 ## Entorno
@@ -165,7 +165,12 @@ python sim/grasp.py [--fake --noise 0.01]       # la misma secuencia sin ventana
   (`models/policies/gr00t_wbc/`). Entrada: 86 valores × 6 pasos de historial (comando, giroscopio y gravedad de la
   pelvis, 29 articulaciones del cuerpo en el orden de `BODY_JOINTS`, última acción). Salida: 15 objetivos (piernas +
   cintura) a 50 Hz con las ganancias de `g1_gear_wbc.yaml`. `Robot.balance()` la activa y `Robot.walk()` devuelve
-  piernas y cintura a la política de Unitree. `--anchor-stand` vuelve al anclaje (ayuda de simulación).
+  piernas y cintura a la política de Unitree.
+- **Sin ayudas de simulación en la misión:** la base nunca se ancla ni se desliza. Los estados PARAR_EN_ENCIMERA y
+  PARAR_EN_ESCRITORIO solo activan Balance donde terminó la caminata e informan el error respecto de la parada
+  (≈ 5 cm en la encimera, ≈ 10 cm en el escritorio); la cámara y el brazo absorben ese error. `Robot.hold()` (anclar
+  la pelvis) solo se usa para dejar quieta la escena final en el visor. Lo único que se supone conocido es la
+  posición del robot y de las paradas.
 - **Altura de la mesa con la cámara:** `perception/surface.measure_surface(perc, xy)` proyecta la profundidad a 3D,
   toma los puntos a < 15 cm del (x, y) del destino, descarta los de la mano (filtro propio por cinemática) y devuelve
   la altura dominante. La usan MEDIR_MESA (desde ~1.2 m, para subir el vaso sobre la mesa antes de acercarse) y
@@ -179,3 +184,10 @@ python sim/grasp.py [--fake --noise 0.01]       # la misma secuencia sin ventana
   fachada de ventanales + ciudad, segundo bloque de escritorios, personas de pie, sala de estar, columnas, oficinas
   de vidrio y lámparas. Colores de baja saturación a propósito: el detector del vaso busca agua celeste.
 - **Video:** `python -m mission.record` → `docs/media/mission.mp4` (H.264, `imageio-ffmpeg`) y `mission.gif` (Pillow).
+  Empieza con una toma del escritorio y la voz `docs/media/intro_voice.wav` («¡Peter, mi coñac!», voz sintética de
+  Windows "Microsoft Sabina"); el audio se mezcla con el ffmpeg de `imageio-ffmpeg`. Sin ese archivo no hay intro.
+- **Imágenes del README:** `python docs/make_images.py` ejecuta la misión una vez y regenera todo `docs/img/`
+  (vista general, ruta caminada, seis momentos de la misión y lo que ve la cámara); con `--from-states` solo vuelve
+  a renderizar tras cambiar un encuadre. Correrlo de nuevo cuando cambie la escena o la misión.
+- **Fotos reales de la oficina: privadas.** La carpeta `Imagenes/` está en `.gitignore`; no subirla ni usar esas
+  fotos (ni recortes o comparaciones) en el README, videos o documentos. Las imágenes del repo son solo renders.
