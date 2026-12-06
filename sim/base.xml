@@ -22,7 +22,7 @@
     <light name="light_office_b" type="spot" pos="-3.0 -3.0 3.3" dir="0 0 -1" cutoff="85" exponent="2" diffuse="0.30 0.30 0.28" specular="0.1 0.1 0.1" castshadow="false"/>
 
     <!-- ================= floor (herringbone light oak) ================= -->
-    <geom name="floor" class="static" type="plane" pos="-4.5 -2.5 0" size="11 9 0.05" material="mat_floor_wood"/>
+    <geom name="floor" class="static" type="plane" pos="-3.25 -2.5 0" size="9.75 9 0.05" material="mat_floor_wood"/>  <!-- x in [-13, 6.5]: ends at the window facade -->
 
     <!-- ================= kitchen shell (concrete walls, h = 2.7 m) ================= -->
     <body name="kitchen_shell">

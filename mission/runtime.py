@@ -73,19 +73,26 @@ class GaitPolicy:
 
 
 class Robot:
-    """Owns the physics loop. Two leg modes:
-    * walking  - the policy drives the legs from `gait.command`
-    * holding  - pelvis welded to a mocap anchor and legs frozen (stand still for perception/manipulation;
-                 stands in for a "stand" controller, which the policy does not provide: with a zero
-                 command it keeps stepping and drifts)."""
+    """Owns the physics loop. Three leg modes:
+    * walking    - the unitree_rl_gym policy drives the legs from `gait.command`
+    * balancing  - NVIDIA GR00T-WBC "Balance" policy keeps the robot standing still, NO anchor
+                   (legs + waist; the arms stay free for the IK). `holding` is also True in this mode.
+    * anchored   - SIMULATION AID: pelvis welded to a mocap anchor and legs frozen (the walking policy has no
+                   "stand still": with a zero command it keeps stepping and drifts). Used by the assisted
+                   alignment and by `stand_mode="anchor"`."""
 
-    def __init__(self, m, d, gait: GaitPolicy, viewer=None, speed=1.0, min_height=0.48):
+    def __init__(self, m, d, gait: GaitPolicy, viewer=None, speed=1.0, min_height=0.48, balance=None):
         self.m, self.d, self.gait = m, d, gait
         self.viewer, self.speed, self.min_height = viewer, speed, min_height
         self.base = d.joint("g1/floating_base_joint")
         self.anchor_eq = m.equality("g1_base_hold").id
         self.anchor_mocap = m.body("g1_base_anchor").mocapid[0]
-        self.holding = False
+        self.holding = False                  # True while standing (anchored or balancing)
+        self.balancing = False
+        self.balance_policy = balance         # mission.balance.BalancePolicy or None
+        if balance is not None:               # gains / waist targets to restore when walking again
+            self._walk_gains = (m.actuator_gainprm[balance.actuators].copy(), m.actuator_biasprm[balance.actuators].copy())
+            self._waist_ctrl = d.ctrl[balance.actuators[12:]].copy()
         self.held_legs = d.qpos[gait.qpos_adr].copy()
         self.n_steps = 0
         self.hooks = []                    # callables(d) run after each step (e.g. camera window)
@@ -102,9 +109,14 @@ class Robot:
         w, x, y, z = self.base.qpos[3:7]
         return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
 
+    @property
+    def anchored(self):
+        return bool(self.d.eq_active[self.anchor_eq])
+
     # ---- leg modes
     def hold(self):
-        """Stand still: weld the pelvis where it is and freeze the legs."""
+        """SIMULATION AID - stand still by welding the pelvis where it is and freezing the legs."""
+        self._end_balance()
         self.d.mocap_pos[self.anchor_mocap] = self.d.body("g1/pelvis").xpos
         self.d.mocap_quat[self.anchor_mocap] = self.d.body("g1/pelvis").xquat
         self.d.eq_active[self.anchor_eq] = 1
@@ -112,8 +124,27 @@ class Robot:
         self.gait.reset(self.held_legs)
         self.holding = True
 
+    def balance(self):
+        """Stand still with the GR00T-WBC Balance policy (no anchor)."""
+        if self.balance_policy is None:
+            raise MissionAbort("no balance policy loaded")
+        self.d.eq_active[self.anchor_eq] = 0
+        if not self.balancing:
+            self.balance_policy.reset(self.d)
+            self.balance_policy.apply_gains(self.m)
+        self.balancing = True
+        self.holding = True
+
+    def _end_balance(self):
+        if self.balancing:
+            bp = self.balance_policy
+            self.m.actuator_gainprm[bp.actuators], self.m.actuator_biasprm[bp.actuators] = self._walk_gains
+            self.d.ctrl[bp.actuators[12:]] = self._waist_ctrl       # waist back to its walking pose
+            self.balancing = False
+
     def walk(self):
         """Hand the legs to the walking policy."""
+        self._end_balance()
         self.d.eq_active[self.anchor_eq] = 0
         self.gait.reset(self.d.qpos[self.gait.qpos_adr])
         self.holding = False
@@ -123,14 +154,18 @@ class Robot:
         m, d = self.m, self.d
         if self.viewer is not None and not self.viewer.is_running():
             raise ViewerClosed("se cerró el visor")
-        if self.holding:
-            targets = self.held_legs
+        if self.balancing:
+            if self.n_steps % self.gait.cfg.decimation == 0:          # 50 Hz, like the walking policy
+                self.balance_policy.update(d)
+            actuators, targets = self.balance_policy.actuators, self.balance_policy.targets
+        elif self.holding:
+            actuators, targets = self.gait.actuators, self.held_legs
         else:
             if self.n_steps % self.gait.cfg.decimation == 0:
                 self.gait.update(d, self.base)
-            targets = self.gait.targets
+            actuators, targets = self.gait.actuators, self.gait.targets
         with self.viewer.lock() if self.viewer is not None else nullcontext():
-            d.ctrl[self.gait.actuators] = targets
+            d.ctrl[actuators] = targets
             mujoco.mj_step(m, d)
         self.n_steps += 1
         if not np.isfinite(self.base.qpos).all() or self.base.qpos[2] < self.min_height:

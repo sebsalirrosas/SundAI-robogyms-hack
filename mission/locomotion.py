@@ -25,6 +25,7 @@ class WalkResult:
     position_error: float      # [m]
     heading_error: float       # [deg] (0 if no final heading was requested)
     duration: float            # [s] simulated
+    stalled: bool = False      # the walking policy stopped responding (no progress for `stall_time`)
 
     def info(self):
         return {"error_posicion_cm": round(self.position_error * 100, 1),
@@ -36,9 +37,13 @@ class Navigator:
         self.robot, self.cfg, self.log = robot, cfg, log
 
     def walk_to(self, name, goal, heading=None, tolerance=0.10, backward=False, max_speed=0.26,
-                guard: Optional[Callable[[], Optional[str]]] = None) -> WalkResult:
-        """Walk to `goal` (x, y) [m], optionally ending with `heading` [deg]. `backward`: keep `heading` and
-        reverse into the goal. `guard()` returns a failure reason (e.g. glass lost) or None."""
+                guard: Optional[Callable[[], Optional[str]]] = None, min_speed=None,
+                stall_time=None) -> WalkResult:
+        """Walk to `goal` (x, y) [m], optionally ending with `heading` [deg]. `guard()` returns a failure reason
+        (e.g. glass lost) or None.
+        `backward`: keep `heading` and reverse straight into the goal: no lateral correction (vy = 0) and arrival
+        also counts once the goal is passed. `min_speed`: speed floor [m/s] (default cfg.min_speed).
+        `stall_time`: if the distance does not improve by 1 cm for this long [s], stop and return stalled=True."""
         r, c = self.robot, self.cfg
         goal = np.asarray(goal, float)
         target = None if heading is None else math.radians(heading)
@@ -50,16 +55,25 @@ class Navigator:
         self.log(f"[caminar] {name} -> ({goal[0]:.2f}, {goal[1]:.2f})"
                  + ("" if heading is None else f", rumbo {heading:.0f} deg") + (" (marcha atrás)" if backward else ""))
 
-        def result(ok, reason):
+        def result(ok, reason, stalled=False):
             dist = float(np.linalg.norm(goal - r.xy))
             herr = 0.0 if target is None else math.degrees(wrap(target - r.yaw))
-            return WalkResult(ok, reason, dist, herr, r.d.time - t_start)
+            return WalkResult(ok, reason, dist, herr, r.d.time - t_start, stalled)
 
+        floor = c.min_speed if min_speed is None else min_speed
+        best, best_time = float("inf"), r.d.time
         while r.d.time < deadline:
             dx, dy = goal - r.xy
             distance = math.hypot(dx, dy)
+            if distance < best - 0.01:
+                best, best_time = distance, r.d.time
+            elif stall_time is not None and r.d.time - best_time > stall_time:
+                r.gait.command[:] = 0
+                return result(False, f"la caminata dejó de responder ({distance * 100:.0f} cm de la meta, "
+                                     f"sin avanzar en {stall_time:.1f} s)", stalled=True)
             aligned = target is None or abs(wrap(target - r.yaw)) <= math.radians(c.heading_tolerance)
-            if distance <= tolerance and aligned:
+            passed = backward and target is not None and (dx * math.cos(target) + dy * math.sin(target)) > 0
+            if (distance <= tolerance or passed) and aligned:
                 if target is None and not backward:
                     return result(True, "llegó")
                 r.gait.command[:] = 0
@@ -77,10 +91,12 @@ class Navigator:
                 error = wrap(desired - r.yaw)
                 turn = float(np.clip(c.heading_gain * error, -c.max_turn_rate, c.max_turn_rate))
                 if abs(error) < math.radians(c.walk_heading_window) and distance > tolerance:
-                    speed = float(np.clip(c.speed_gain * distance, c.min_speed, max_speed))
+                    speed = float(np.clip(c.speed_gain * distance, floor, max(max_speed, floor)))
                     delta = wrap(direction - r.yaw)                     # goal direction in the robot frame
                     vx = speed * math.cos(delta)
                     vy = float(np.clip(speed * math.sin(delta), -c.max_lateral_speed, c.max_lateral_speed))
+                    if backward:                                        # straight back: the policy does not
+                        vx, vy = -speed, 0.0                            # track slow back + sideways commands
                 else:
                     vx = vy = 0.0
                 r.gait.command[:] = [vx, vy, turn]
@@ -103,7 +119,7 @@ class Navigator:
         """SIMULATION AID: with the base anchored, slide it to the exact stop pose (removes the few cm / degrees
         left by the walking controller before using the arm). Returns the correction applied."""
         r = self.robot
-        if not r.holding:
+        if not r.anchored:
             r.hold()
         before = (float(np.linalg.norm(np.asarray(xy) - r.xy)), math.degrees(wrap(math.radians(heading) - r.yaw)))
         mid = r.anchor_mocap

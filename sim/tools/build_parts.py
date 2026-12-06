@@ -89,9 +89,10 @@ def office_chair(name, pos, yaw, seat_mat="mat_fabric_black"):
     return body(name, pos, c, yaw)
 
 
-def seated_person(name, pos, yaw, shirt, pants, skin, hair, arms_bare=False):
-    """Seated person facing local +x, hands resting on a desk top at z=0.75 that starts at x~0.45."""
+def seated_person(name, pos, yaw, shirt, pants, skin, hair, arms_bare=False, desk=0.75):
+    """Seated person facing local +x, hands resting on a desk top at z=`desk` that starts at x~0.45."""
     arm = skin if arms_bare else shirt
+    dz = desk - 0.75                     # elbows / hands follow the desk height
     c = [
         geom(None, "static", type="ellipsoid", pos=(-0.08, 0, 0.86), size=(0.12, 0.19, 0.30), material=shirt),
         cap(None, (-0.06, 0, 1.12), (-0.05, 0, 1.17), 0.045, skin),
@@ -103,8 +104,8 @@ def seated_person(name, pos, yaw, shirt, pants, skin, hair, arms_bare=False):
             cap(None, (-0.05, s * 0.1, 0.57), (0.36, s * 0.1, 0.57), 0.065, pants),        # thigh
             cap(None, (0.40, s * 0.1, 0.52), (0.42, s * 0.1, 0.10), 0.05, pants),          # shin
             box(None, (0.47, s * 0.1, 0.04), (0.11, 0.045, 0.04), "mat_black_matte"),     # shoe
-            cap(None, (-0.06, s * 0.21, 1.05), (0.06, s * 0.25, 0.82), 0.045, arm),        # upper arm
-            cap(None, (0.06, s * 0.25, 0.82), (0.55, s * 0.15, 0.80), 0.04, skin),         # forearm
+            cap(None, (-0.06, s * 0.21, 1.05), (0.06, s * 0.25, 0.82 + dz), 0.045, arm),   # upper arm
+            cap(None, (0.06, s * 0.25, 0.82 + dz), (0.55, s * 0.15, 0.80 + dz), 0.04, skin),  # forearm
         ]
     return body(name, pos, c, yaw)
 
@@ -264,8 +265,7 @@ def meeting_room():
 
 
 # ================================================================ partes 4-5: column + nearest desk cluster
-def open_office():
-    DESK = 0.75
+def open_office(DESK=0.75, fname="open_office.xml"):
     w = []
     # black column with no-smoking + "S" (safe zone) signs on its east face
     cx, cy = -11.0, -7.2
@@ -299,7 +299,7 @@ def open_office():
         for k, y in enumerate(rows_y):
             w.append(office_chair(f"off_chair_{side}{k}", (x, y, 0), yaw))
             if (side, k) in people:
-                w.append(seated_person(f"off_person_{side}{k}", (x, y, 0), yaw, **people[(side, k)]))
+                w.append(seated_person(f"off_person_{side}{k}", (x, y, 0), yaw, desk=DESK, **people[(side, k)]))
     # laptops / backpack on the desks (static)
     w.append(laptop("off_laptop_0", (x1 - 0.30, -4.1, DESK), 0))      # east row, north desk (tank top)
     w.append(laptop("off_laptop_1", (x0 + 0.30, -6.9, DESK), 180))    # west row, south desk (cream polo)
@@ -329,7 +329,205 @@ def open_office():
         '<material name="off_cream_polo" rgba="0.93 0.89 0.78 1"/>',
         '<material name="off_dark_shirt" rgba="0.15 0.17 0.22 1"/>',
     ]
-    write("open_office.xml", "partes 4-5: column + nearest desk cluster with people", assets, w)
+    write(fname, f"partes 4-5: column + nearest desk cluster with people (desk top at {DESK} m)", assets, w)
+
+
+# ================================================================ partes 3-5: the rest of the open office (context)
+def standing_person(name, pos, yaw, shirt, pants, skin, hair):
+    """Standing person facing local +x (~1.70 m)."""
+    c = [
+        geom(None, "static", type="ellipsoid", pos=(0, 0, 1.22), size=(0.12, 0.2, 0.30), material=shirt),
+        cap(None, (0, 0, 1.50), (0, 0, 1.56), 0.045, skin),
+        geom(None, "static", type="sphere", pos=(0.01, 0, 1.66), size=0.1, material=skin),
+        geom(None, "deco", type="ellipsoid", pos=(-0.02, 0, 1.69), size=(0.095, 0.103, 0.08), material=hair),
+    ]
+    for s in (-1, 1):
+        c += [
+            cap(None, (0, s * 0.1, 0.95), (0, s * 0.1, 0.50), 0.07, pants),                # thigh
+            cap(None, (0, s * 0.1, 0.48), (0, s * 0.1, 0.08), 0.055, pants),               # shin
+            box(None, (0.05, s * 0.1, 0.04), (0.12, 0.05, 0.04), "mat_black_matte"),       # shoe
+            cap(None, (0, s * 0.23, 1.45), (0.03, s * 0.25, 1.18), 0.045, shirt),          # upper arm
+            cap(None, (0.03, s * 0.25, 1.18), (0.18, s * 0.18, 1.02), 0.04, skin),         # forearm
+        ]
+    return body(name, pos, c, yaw)
+
+
+def lounge_chair(name, pos, yaw):
+    """Gray fabric armchair with light-wood legs, facing local +x."""
+    c = [box(None, (0, 0, 0.42), (0.32, 0.32, 0.07), "ext_fabric_gray"),
+         box(None, (-0.28, 0, 0.72), (0.06, 0.32, 0.25), "ext_fabric_gray"),
+         box(None, (0, 0.30, 0.58), (0.3, 0.04, 0.12), "ext_fabric_gray"),
+         box(None, (0, -0.30, 0.58), (0.3, 0.04, 0.12), "ext_fabric_gray")]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            c.append(cap(None, (sx * 0.24, sy * 0.24, 0.36), (sx * 0.28, sy * 0.28, 0.02), 0.018, "mat_light_wood"))
+    return body(name, pos, c, yaw)
+
+
+def plant(name, pos, scale=1.0, pot="mat_plastic_white"):
+    s = scale
+    return body(name, pos, [
+        cyl(None, (0, 0, 0.18 * s), 0.16 * s, 0.18 * s, pot),
+        geom(None, "deco", type="ellipsoid", pos=(0, 0, 0.55 * s), size=(0.25 * s, 0.25 * s, 0.30 * s), material="ext_leaf"),
+        geom(None, "deco", type="ellipsoid", pos=(0.08 * s, 0.05 * s, 0.78 * s), size=(0.14 * s, 0.14 * s, 0.2 * s), material="ext_leaf_light"),
+    ])
+
+
+def glass_office_row(prefix, x0, x1, y0, y1, splits):
+    """Row of glass offices: glass south wall at y=y0 (frosted band), white back wall at y=y1, white partitions."""
+    H = 2.7
+    g = [aabb(f"{prefix}_glass", (x0, y0 - 0.031, 0.06), (x1, y0 - 0.019, H - 0.04), "mat_glass", "glass_pane"),
+         aabb(f"{prefix}_frame_bot", (x0, y0 - 0.05, 0), (x1, y0, 0.06), "mat_black_metal"),
+         aabb(f"{prefix}_frame_top", (x0, y0 - 0.05, H - 0.04), (x1, y0, H), "mat_black_metal"),
+         aabb(f"{prefix}_film", (x0 + 0.05, y0 - 0.034, 0.90), (x1 - 0.05, y0 - 0.032, 1.60), "mat_frosted", "deco"),
+         aabb(f"{prefix}_back", (x0, y1, 0), (x1, y1 + 0.12, H), "mat_white_wall")]
+    for i, x in enumerate(np.arange(x0, x1 + 1e-6, 1.4)):
+        g.append(aabb(f"{prefix}_mullion{i}", (x - 0.025, y0 - 0.05, 0), (x + 0.025, y0, H), "mat_black_metal"))
+    for i, x in enumerate(splits):
+        g.append(aabb(f"{prefix}_wall{i}", (x - 0.06, y0, 0), (x + 0.06, y1, H), "mat_white_wall"))
+    return g
+
+
+def office_extras():
+    """Everything else seen in partes 3-5, outside the robot's route: window facade + city, second desk cluster,
+    people standing by the window, lounge, columns, glass offices along the north side, linear lamps."""
+    w, DESK, FX = [], 0.75, -13.0           # FX: inner face of the window facade
+    rng = np.random.default_rng(11)
+
+    # ---- window facade (partes 3-5): floor-to-ceiling glass, black mullions, white roller blinds rolled up
+    fac = [aabb("ext_facade_glass", (FX - 0.03, -11.5, 0.10), (FX - 0.01, 4.15, 3.20), "mat_glass", "glass_pane"),
+           aabb("ext_facade_sill", (FX - 0.05, -11.5, 0), (FX + 0.06, 4.15, 0.10), "mat_black_metal"),
+           aabb("ext_facade_head", (FX - 0.05, -11.5, 3.20), (FX + 0.02, 4.15, 3.40), "mat_black_metal"),
+           aabb("ext_facade_transom", (FX - 0.04, -11.5, 2.50), (FX + 0.01, 4.15, 2.55), "mat_black_metal", "deco"),
+           aabb("ext_blinds", (FX + 0.01, -11.5, 2.60), (FX + 0.05, 4.15, 3.15), "ext_blind", "deco")]
+    for i, y in enumerate(np.linspace(-11.5, 4.15, 11)):
+        fac.append(aabb(f"ext_facade_mullion{i}", (FX - 0.06, y - 0.03, 0), (FX + 0.03, y + 0.03, 3.40), "mat_black_metal"))
+    w.append(body("ext_facade", (0, 0, 0), fac))
+
+    # ---- city seen through the windows (office on a high floor): ground far below + buildings + hills (visual only)
+    city = [geom("ext_city_ground", "deco", type="box", pos=(-140, -5, -45), size=(125, 140, 0.5), material="ext_city_ground")]
+    mats = ["ext_bldg_a", "ext_bldg_b", "ext_bldg_c", "ext_bldg_d"]
+    for i in range(70):                     # mostly below the office floor (high floor), a few distant towers
+        x = -rng.uniform(32, 170); y = rng.uniform(-70, 60)
+        top = rng.uniform(-38, -4) if (x > -90 or rng.random() < 0.7) else rng.uniform(-2, 10)
+        sx, sy = rng.uniform(3, 9), rng.uniform(3, 9)
+        city.append(geom(f"ext_bldg{i}", "deco", type="box", pos=(x, y, (top - 45) / 2), size=(sx, sy, (top + 45) / 2),
+                         material=mats[i % 4]))
+    for i, y in enumerate((-120, -40, 40, 120)):
+        city.append(geom(f"ext_hill{i}", "deco", type="ellipsoid", pos=(-330, y, -20), size=(60, 110, 55 + 10 * (i % 2)),
+                         material="ext_hill"))
+    w.append(body("ext_city", (0, 0, 0), city))
+
+    # ---- columns: corridor column (partes 3-4, "S" sign) and window column with fire extinguisher (parte 5)
+    w.append(body("ext_column_corridor", (-6.0, -0.6, 0), [
+        box(None, (0, 0, 1.70), (0.4, 0.4, 1.70), "mat_black_matte"),
+        box(None, (0.401, 0, 1.80), (0.001, 0.08, 0.11), "mat_plastic_white", "deco"),
+        box(None, (0.403, 0, 1.80), (0.001, 0.05, 0.08), None, "deco", rgba="0.1 0.6 0.25 1")]))
+    w.append(body("ext_column_window", (-12.6, -2.6, 0), [
+        box(None, (0, 0, 1.70), (0.4, 0.4, 1.70), "mat_black_matte"),
+        cyl(None, (0.48, 0.25, 0.27), 0.08, 0.25, "ext_red"),
+        cap(None, (0.48, 0.25, 0.52), (0.48, 0.25, 0.58), 0.025, "mat_black_metal"),
+        box(None, (0.401, 0.25, 1.75), (0.001, 0.12, 0.08), "ext_red", "deco")]))
+
+    # ---- second desk cluster by the window (parte 5, behind the nearest one) with two people
+    x0, x1, y0, y1 = -11.9, -10.3, -6.4, -3.6
+    d = [aabb("ext_desk2_top", (x0, y0, DESK - 0.025), (x1, y1, DESK), "mat_desk_top")]
+    for i, y in enumerate((y0 + 0.03, -5.0, y1 - 0.03)):
+        for j, x in enumerate((x0 + 0.03, x1 - 0.03)):
+            d.append(box(f"ext_desk2_leg_{i}{j}", (x, y, (DESK - 0.025) / 2), (0.025, 0.025, (DESK - 0.025) / 2), "mat_black_metal"))
+    w.append(body("ext_desk_cluster2", (0, 0, 0), d))
+    for side, x, yaw in (("e", x1 + 0.45, 180), ("w", x0 - 0.45, 0)):
+        for k, y in enumerate((-5.7, -4.3)):
+            w.append(office_chair(f"ext_chair2_{side}{k}", (x, y, 0), yaw))
+    w.append(seated_person("ext_person2_e1", (x1 + 0.45, -4.3, 0), 180, shirt="ext_black_shirt", pants="mat_jeans",
+                           skin="mat_skin_tan", hair="mat_hair_black"))
+    w.append(seated_person("ext_person2_w0", (x0 - 0.45, -5.7, 0), 0, shirt="ext_white_shirt", pants="mat_pants_black",
+                           skin="mat_skin_medium", hair="mat_hair_black"))
+    w.append(laptop("ext_laptop2_0", (x1 - 0.30, -4.3, DESK), 0))
+    w.append(laptop("ext_laptop2_1", (x0 + 0.30, -5.7, DESK), 180))
+    w.append(laptop("ext_laptop2_2", (x0 + 0.30, -4.3, DESK), 180))
+
+    # ---- people standing and talking by the column with the signs (partes 4-5)
+    w.append(standing_person("ext_standing_0", (-9.4, -7.7, 0), 200, "ext_black_shirt", "mat_pants_khaki", "mat_skin_tan", "mat_hair_black"))
+    w.append(standing_person("ext_standing_1", (-9.95, -8.25, 0), 60, "ext_black_shirt", "mat_pants_black", "mat_skin_medium", "mat_hair_black"))
+    w.append(standing_person("ext_standing_2", (-9.0, -8.4, 0), 120, "ext_white_shirt", "mat_pants_black", "mat_skin_light", "mat_hair_black"))
+    w.append(plant("ext_plant_column", (-10.35, -7.95, 0), 1.0))
+
+    # ---- lounge (parte 4, left): round rug with rings, two armchairs, coffee table, cube shelf with plants
+    rug = [cyl(None, (0, 0, 0.002), 1.35, 0.002, "ext_rug", "deco")]
+    for i, r in enumerate((1.05, 0.75, 0.45)):
+        rug.append(cyl(None, (0, 0, 0.0045 + 0.0005 * i), r, 0.0005, "ext_rug_ring" if i % 2 == 0 else "ext_rug", "deco"))
+    w.append(body("ext_rug", (-11.2, -9.8, 0), rug))
+    w.append(lounge_chair("ext_armchair_0", (-10.5, -9.3, 0), 200))
+    w.append(lounge_chair("ext_armchair_1", (-11.9, -10.3, 0), 20))
+    w.append(body("ext_coffee_table", (-11.2, -9.8, 0), [
+        cyl(None, (0, 0, 0.44), 0.32, 0.015, "mat_light_wood"), cyl(None, (0, 0, 0.22), 0.03, 0.21, "mat_black_metal"),
+        cyl(None, (0, 0, 0.01), 0.2, 0.01, "mat_black_metal")]))
+    sh = [aabb("ext_shelf_frame_back", (-12.6, -11.32, 0), (-9.8, -11.3, 1.6), "mat_light_wood")]
+    for i, x in enumerate(np.linspace(-12.6, -9.8, 7)):
+        sh.append(aabb(f"ext_shelf_v{i}", (x - 0.015, -11.3, 0), (x + 0.015, -10.95, 1.6), "mat_black_metal"))
+    for i, z in enumerate(np.linspace(0.02, 1.6, 5)):
+        sh.append(aabb(f"ext_shelf_h{i}", (-12.6, -11.3, z - 0.015), (-9.8, -10.95, z + 0.015), "mat_black_metal"))
+    for i in range(9):
+        cx, cz = -12.6 + 0.233 + 0.467 * (i % 6), 0.02 + 0.395 * (i % 4)
+        if rng.random() < 0.6:
+            sh.append(geom(None, "deco", type="ellipsoid", pos=(cx, -11.12, cz + 0.13), size=(0.12, 0.1, 0.11), material="ext_leaf"))
+            sh.append(cyl(None, (cx, -11.12, cz + 0.06), 0.07, 0.05, "mat_plastic_white", "deco"))
+        else:
+            sh.append(box(None, (cx, -11.12, cz + 0.1), (0.12, 0.1, 0.09), "mat_light_wood", "deco"))
+    w.append(body("ext_shelf", (0, 0, 0), sh))
+    w.append(body("ext_credenza", (0, 0, 0), [aabb("ext_credenza_geom", (-9.4, -11.3, 0), (-7.4, -10.9, 0.75), "mat_black_matte")]))
+
+    # ---- plants along the windows (partes 4-5)
+    for i, (x, y, s) in enumerate([(-12.6, -0.6, 1.1), (-12.6, -6.9, 0.9), (-12.6, -8.6, 1.0), (-7.0, -10.9, 1.2)]):
+        w.append(plant(f"ext_plant{i}", (x, y, 0), s, "mat_black_matte" if i % 2 else "mat_plastic_white"))
+
+    # ---- glass offices along the north side of the open area (partes 4-5, right): "Despacho" with trophies
+    w.append(body("ext_offices", (0, 0, 0), glass_office_row("ext_offices", -12.95, -4.35, 0.0, 4.0, [-8.6])))
+    w.append(body("ext_office_a", (-6.5, 2.2, 0), [
+        box(None, (0, 0, 0.735), (0.8, 0.4, 0.015), "mat_plastic_white"),
+        *[box(None, (sx * 0.75, sy * 0.35, 0.36), (0.02, 0.02, 0.36), "mat_black_metal") for sx in (-1, 1) for sy in (-1, 1)],
+        box(None, (0, 0.25, 0.97), (0.3, 0.02, 0.2), "mat_screen")]))
+    w.append(office_chair("ext_office_a_chair", (-6.5, 2.95, 0), -90))
+    tro = [box(None, (0, 0, 0.55), (0.7, 0.2, 0.55), "mat_light_wood")]
+    for i, x in enumerate((-0.45, -0.15, 0.15, 0.45)):
+        tro += [cyl(None, (x, 0, 1.14), 0.04, 0.04, "ext_gold", "deco"),
+                geom(None, "deco", type="ellipsoid", pos=(x, 0, 1.27), size=(0.07, 0.07, 0.09), material="ext_gold")]
+    w.append(body("ext_trophy_shelf", (-11.6, 3.6, 0), tro))
+    w.append(body("ext_office_b", (-10.6, 1.9, 0), [
+        box(None, (0, 0, 0.735), (0.9, 0.45, 0.015), "mat_light_wood"),
+        *[box(None, (sx * 0.85, sy * 0.4, 0.36), (0.02, 0.02, 0.36), "mat_black_metal") for sx in (-1, 1) for sy in (-1, 1)]]))
+    w.append(office_chair("ext_office_b_chair", (-10.6, 2.7, 0), -90))
+    w.append(aabb("ext_despacho_sign", (-9.9, -0.037, 1.62), (-9.4, -0.035, 1.82), "mat_plastic_white", "deco"))
+
+    # ---- linear pendant lamps over the desk clusters (partes 4-5) - visual only
+    for i, (x, y0_, y1_) in enumerate(((-7.5, -6.8, -4.2), (-11.1, -6.1, -3.9))):
+        w.append(body(f"ext_lamp{i}", (x, 0, 0), [
+            aabb(None, (-0.04, y0_, 2.86), (0.04, y1_, 2.92), "mat_black_metal", "deco"),
+            aabb(None, (-0.03, y0_ + 0.02, 2.855), (0.03, y1_ - 0.02, 2.86), "mat_lamp_glow", "deco"),
+            cap(None, (0, y0_ + 0.2, 2.92), (0, y0_ + 0.2, 3.4), 0.004, "mat_black_metal", "deco"),
+            cap(None, (0, y1_ - 0.2, 2.92), (0, y1_ - 0.2, 3.4), 0.004, "mat_black_metal", "deco")]))
+
+    assets = [
+        '<material name="ext_fabric_gray" rgba="0.55 0.55 0.56 1" specular="0.05"/>',
+        '<material name="ext_leaf" rgba="0.22 0.45 0.18 1" specular="0.1"/>',
+        '<material name="ext_leaf_light" rgba="0.35 0.58 0.25 1" specular="0.1"/>',
+        '<material name="ext_red" rgba="0.78 0.08 0.08 1" specular="0.4"/>',
+        '<material name="ext_gold" rgba="0.85 0.68 0.22 1" specular="0.9" shininess="0.8"/>',
+        '<material name="ext_rug" rgba="0.90 0.89 0.86 1" specular="0.02"/>',
+        '<material name="ext_rug_ring" rgba="0.62 0.61 0.58 1" specular="0.02"/>',
+        '<material name="ext_blind" rgba="0.95 0.95 0.93 0.85" specular="0.1"/>',
+        '<material name="ext_black_shirt" rgba="0.10 0.11 0.13 1"/>',
+        '<material name="ext_white_shirt" rgba="0.90 0.90 0.88 1"/>',
+        # city: low-saturation grays/beiges only (the glass detector looks for light-blue water)
+        '<material name="ext_city_ground" rgba="0.55 0.53 0.50 1" specular="0"/>',
+        '<material name="ext_bldg_a" rgba="0.80 0.79 0.76 1" specular="0.05"/>',
+        '<material name="ext_bldg_b" rgba="0.66 0.65 0.63 1" specular="0.05"/>',
+        '<material name="ext_bldg_c" rgba="0.74 0.70 0.63 1" specular="0.05"/>',
+        '<material name="ext_bldg_d" rgba="0.50 0.50 0.50 1" specular="0.05"/>',
+        '<material name="ext_hill" rgba="0.62 0.63 0.64 1" specular="0"/>',
+    ]
+    write("office_extras.xml", "partes 3-5: rest of the open office (context only, outside the robot route)", assets, w)
 
 
 if __name__ == "__main__":
@@ -337,3 +535,5 @@ if __name__ == "__main__":
     kitchen_bar()
     meeting_room()
     open_office()
+    open_office(DESK=0.85, fname="open_office_highdesk.xml")   # validation variant: raised desk (z unknown to the robot)
+    office_extras()

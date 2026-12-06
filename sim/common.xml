@@ -18,7 +18,7 @@
 
   <asset>
     <!-- plain colors only (no image textures) -->
-    <texture name="tex_skybox" type="skybox" builtin="gradient" rgb1="0.85 0.88 0.92" rgb2="0.55 0.6 0.68" width="256" height="256"/>
+    <texture name="tex_skybox" type="skybox" builtin="gradient" rgb1="0.86 0.87 0.88" rgb2="0.70 0.71 0.72" width="256" height="256"/>
 
     <!-- ======== shared materials (use these; part-specific ones must be prefixed) ======== -->
     <material name="mat_floor_wood" rgba="0.74 0.57 0.38 1" specular="0.2" shininess="0.3"/>

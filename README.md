@@ -1,36 +1,42 @@
-# SundAI Hack — un Unitree G1 lleva un vaso de agua en la oficina (MuJoCo)
+# SundAI Hack — a Unitree G1 brings a glass of water across the office (MuJoCo)
 
-Un robot humanoide **Unitree G1** con manos camina hasta la cocina, **detecta un vaso de agua con su cámara**
-(OpenCV), lo **agarra**, lo levanta, retrocede, lo lleva con el **brazo en L** hasta el escritorio donde trabaja
-el equipo y lo **deja sobre la mesa**. Todo ocurre en una recreación simplificada de la oficina hecha a partir
-de fotos (`Imagenes/`).
+A **Unitree G1** humanoid with hands walks to the kitchen, **finds a glass of water with its head camera**
+(OpenCV), **grasps** it, lifts it, steps back, carries it with the **arm folded in an "L"** to the desk where the
+team works, **measures the desk height with the camera** and **puts the glass down**. Everything runs in a
+simplified recreation of the real office built from photos (`Imagenes/`).
 
-![Agarre, brazo en L y entrega](docs/img/mision.png)
+![Full mission (GIF, ~5x speed)](docs/media/mission.gif)
 
-## Ejecutar
+Full video (H.264, 2x speed, 69 s): [`docs/media/mission.mp4`](docs/media/mission.mp4)
+
+## Run
 
 ```bash
 python -m venv .venv
 # Windows (PowerShell): .venv\Scripts\Activate.ps1   ·   Linux/macOS: source .venv/bin/activate
 python -m pip install -r requirements.txt
 
-python -m mission            # misión completa en el visor de MuJoCo  <- el programa principal
+python -m mission            # full mission in the MuJoCo viewer  <- the main program
 ```
 
-| Opción | Qué hace |
+| Option | What it does |
 |---|---|
-| `--speed 2` | reproduce más rápido (1 = tiempo real) |
-| `--cam` | abre además la cámara del robot con la detección del vaso |
-| `--from-counter` | empieza de pie frente al vaso (salta la primera caminata) |
-| `--stop-after ESTADO` | se detiene después de un estado (p. ej. `LEVANTAR`) |
-| `--no-assist` | desactiva la alineación asistida en las paradas (muestra el error real de la caminata) |
-| `--headless` | sin ventana: solo consola (pruebas rápidas, ~12 s) |
+| `--speed 2` | play faster (1 = real time) |
+| `--cam` | also open the robot's camera with the glass detection |
+| `--from-counter` | start standing in front of the glass (skips the first walk) |
+| `--stop-after STATE` | stop after a state (e.g. `LEVANTAR`) |
+| `--no-assist` | no assisted alignment at the stops (shows the real error of the walking controller) |
+| `--anchor-stand` | stand still by anchoring the pelvis (simulation aid) instead of the Balance policy |
+| `--high-desk` | validation scene with the delivery desk raised to 0.85 m (`sim/office_g1_highdesk.xml`) |
+| `--headless` | no window, console only (quick checks, ~10 s) |
 
-En el visor, la cámara sigue al robot y arriba a la izquierda se ve el **estado actual**; en la consola, el
-reporte de cada estado y un resumen final. Si un estado falla, la misión se detiene ahí, explica por qué y
-la escena queda abierta para inspeccionarla. Cierra la ventana para terminar.
+In the viewer the camera follows the robot and the **current state** is shown at the top left; the console prints
+a report per state and a final summary. If a state fails the mission stops there, explains why and leaves the
+scene open for inspection. Close the window to quit.
 
-## Secuencia de estados (`mission/states.py`)
+Record the video yourself: `python -m mission.record` (accepts the same options; writes `docs/media/`).
+
+## State machine (`mission/states.py`)
 
 ```mermaid
 stateDiagram-v2
@@ -42,63 +48,93 @@ stateDiagram-v2
     LEVANTAR --> RETROCEDER
     RETROCEDER --> BRAZO_EN_L
     BRAZO_EN_L --> CAMINAR_A_ESCRITORIO
-    CAMINAR_A_ESCRITORIO --> ALINEAR_EN_ESCRITORIO
+    CAMINAR_A_ESCRITORIO --> MEDIR_MESA
+    MEDIR_MESA --> ACERCARSE_AL_ESCRITORIO
+    ACERCARSE_AL_ESCRITORIO --> ALINEAR_EN_ESCRITORIO
     ALINEAR_EN_ESCRITORIO --> ENTREGAR
     ENTREGAR --> [*]
-    note right of AGARRAR : cualquier estado que falla -> FALLIDA
+    note right of AGARRAR : a failing state -> FALLIDA (mission failed)
 ```
 
-| Estado | Qué hace | Cómo se valida |
+State names are in Spanish (the team's language); this table translates them.
+
+| State | What it does | How it is validated |
 |---|---|---|
-| CAMINAR_A_ENCIMERA | política de caminata hasta `stop_counter`, mirando al vaso | error de posición / rumbo |
-| ALINEAR_EN_ENCIMERA | queda quieto (base anclada) y corrige los ~5 cm finales* | — |
-| DETECTAR_VASO | cámara de la cabeza + OpenCV → centro, radio, alto, superficie | vaso encontrado y de pie |
-| AGARRAR | brazo derecho por cinemática inversa, mano Dex3 rodea el vaso | dedos frenados + la cámara ve el vaso entre los dedos |
-| LEVANTAR | sube 6 cm | la cámara ve subir el borde del vaso |
-| RETROCEDER | camina hacia atrás hasta `stop_counter_back` con el vaso | el vaso sigue en la mano (dedos) |
-| BRAZO_EN_L | codo a 90°, antebrazo horizontal, vaso vertical | dedos, inclinación de la mano, sin choques |
-| CAMINAR_A_ESCRITORIO | ruta por la cocina y el pasillo hasta `stop_desk` | el vaso sigue en la mano durante todo el trayecto |
-| ALINEAR_EN_ESCRITORIO | igual que en la encimera* | — |
-| ENTREGAR | apoya el vaso en `target_glass`, abre la mano y la retira | la cámara ve el vaso de pie sobre la mesa en el destino |
+| CAMINAR_A_ENCIMERA (walk to the counter) | walking policy to `stop_counter`, facing the glass | position / heading error |
+| ALINEAR_EN_ENCIMERA (stop) | corrects the last ~5 cm* and stands still with the **Balance** policy (no anchor) | — |
+| DETECTAR_VASO (detect the glass) | head camera + OpenCV → center, radius, height, support surface | glass found and upright |
+| AGARRAR (grasp) | right arm by inverse kinematics, the Dex3 hand wraps the glass | fingers stopped + the camera sees the glass between the fingers |
+| LEVANTAR (lift) | lifts 6 cm | the camera sees the glass rim go up |
+| RETROCEDER (step back) | walks straight back with the glass; **if the walking policy stops responding** (no progress for 2.5 s) it ends with a **warning** and the mission goes on | the glass is still in the hand (fingers) |
+| BRAZO_EN_L (L pose) | elbow at 90°, forearm horizontal, glass upright — if this fails, the mission fails | fingers, hand tilt, no collisions |
+| CAMINAR_A_ESCRITORIO (walk to the desk) | route through the kitchen and the corridor to ~1.2 m from the destination, facing it | the glass stays in the hand the whole way |
+| MEDIR_MESA (measure the desk) | stops and **measures the desk height with the camera** (only x, y of the destination are known); raises the glass above it if needed | a flat surface is found around the destination |
+| ACERCARSE_AL_ESCRITORIO (approach) | last meters to `stop_desk` | the glass stays in the hand |
+| ALINEAR_EN_ESCRITORIO (stop) | same as at the counter* | — |
+| ENTREGAR (place) | re-measures the desk, lowers the glass and does the last centimeters slowly until contact (the hand stops following the command), opens the hand and pulls it away | the camera sees the glass standing on the desk at the destination |
 
-Las validaciones usan solo señales que también tendría el robot real (cámara, encoders de los dedos,
-cinemática del brazo); los valores `sim_*` de los reportes son la verdad del simulador, solo informativa.
+Validations only use signals a real robot also has (camera, finger encoders, arm kinematics); the `sim_*` values in
+the reports are simulator ground truth, for information only.
 
-\* **Ayudas de simulación** (no existen en el robot real): la base se ancla con una restricción cuando el robot
-debe estar quieto (la política no tiene modo "parado": con comando cero sigue dando pasos), y en las paradas se
-desliza la base anclada a la pose exacta. Con `--no-assist` se ve lo que pasa sin esa corrección.
+\* **Simulation aid** (does not exist on the real robot): at the two stops the base, anchored for an instant, slides
+to the exact stop pose. `--no-assist` shows what happens without it — the mission still completes.
 
-## Estado actual
+**Standing still** uses NVIDIA's **GR00T-WholeBodyControl Balance** policy (`mission/balance.py`): no anchor, it
+controls legs and waist while the arm works. The Unitree walking policy cannot stand still (with a zero command it
+keeps stepping). The old anchor is still available with `--anchor-stand`.
 
-Con la configuración por defecto la misión se completa (~118 s simulados): el vaso queda de pie a ~1.5 cm del
-punto de destino. Puntos débiles conocidos, visibles con las opciones del programa:
+**Unknown height (z):** the pick-up uses the glass and counter heights measured by the detector, and the delivery
+measures the desk height with the camera (`perception/surface.py`). `--high-desk` validates it by raising the desk
+from 0.75 m to 0.85 m without changing anything else.
 
-- **Sin alineación asistida (`--no-assist`) falla AGARRAR**: la caminata llega a ~5 cm y ~2° de la parada, y
-  con el robot 5 cm más lejos el brazo, más estirado, toca el canto de la encimera.
-- La caminata con el vaso en L funciona gracias al control de rumbo en lazo cerrado; sin él, la política
-  (entrenada con los brazos quietos y sin carga) se desvía mucho. Para el robot real convendría reentrenarla
-  con el brazo en distintas posturas y con carga.
+## Current status
 
-## Estructura
+| Variant | Result | Desk height measured / real | Glass placed: error (camera / ground truth), tilt |
+|---|---|---|---|
+| `python -m mission` | complete (~136 s simulated) | 0.750 / 0.750 m | 14 mm / 14 mm, 0.0° |
+| `--no-assist` (no anchor, no assisted stops) | complete | 0.750 / 0.750 m | 10 mm / 8 mm, 0.0° |
+| `--high-desk` (desk at 0.85 m) | complete | 0.850 / 0.850 m | 15 mm / 17 mm, 0.0° |
 
-![Oficina simulada](docs/img/oficina.png)
+Known limits:
 
-| Carpeta | Contenido |
+- The Unitree walking policy does not track slow backward commands with the glass lifted (−0.11 m/s gives
+  ~0.04 m/s and then it stalls). The retreat therefore walks straight back at a constant 0.17 m/s, and a stall is
+  handled as described above.
+- With the desk at 0.90 m the camera measurement is still exact, but the arm cannot place the glass that high so
+  close to the body (the elbow hits the chest and the shoulder reaches its 25 N·m limit); the robot would have to
+  stop further from the desk.
+- Walking with the glass in the L pose works thanks to the closed-loop heading control; the policy was trained
+  without arm motion or payload, so a real robot would need a policy retrained with them.
+
+## Repository layout
+
+![Simulated office](docs/img/oficina.png)
+
+| Folder | Content |
 |---|---|
-| `mission/` | **programa principal**: configuración, máquina de estados, caminata, entrega, visor |
-| `perception/` | detección del vaso con OpenCV desde la cámara `g1/head_cam` ([README](perception/README.md)) |
-| `sim/grasp.py` | agarre, levantar y brazo en L con la mano Dex3 (cinemática inversa propia) |
-| `sim/` | escena de la oficina (`office.xml`, `office_g1.xml`), utilidades y demos parciales ([README](sim/README.md)) |
-| `models/` | G1 de MuJoCo Menagerie (+ variante con cámara de cabeza y punto de agarre) y política de caminata |
-| `Imagenes/` | fotos de la oficina real usadas como referencia |
-| `AGENTS.md` | documentación técnica detallada (cámara, contratos entre módulos, paradas, validaciones) |
+| `mission/` | **main program**: config, state machine, walking, standing (Balance), delivery, viewer, video recorder |
+| `perception/` | glass detection with OpenCV from the `g1/head_cam` camera ([README](perception/README.md)), desk height (`surface.py`) |
+| `sim/grasp.py` | grasp, lift and L pose with the Dex3 hand (own inverse kinematics) |
+| `sim/` | office scene (`office.xml`, `office_g1.xml`, high-desk variants), generator `sim/tools/build_parts.py`, utilities ([README](sim/README.md)) |
+| `models/` | G1 from MuJoCo Menagerie (+ variant with head camera and grasp site), walking and balance policies |
+| `docs/` | images and the mission video |
+| `Imagenes/` | photos of the real office used as reference |
+| `AGENTS.md` | detailed technical documentation (camera, module contracts, stops, validations) |
 
-Demos parciales anteriores, útiles para depurar una sola parte: `python sim/view_pick.py` (agarre con arrastre
-en lugar de caminata), `python perception/viewer.py` (detección en vivo), `python sim/view.py` (solo la oficina).
+The office is generated by `sim/tools/build_parts.py`: kitchen counter with the glass (photo 1), high bar table
+(photo 2), glass meeting room (photo 3), the nearest desk cluster with people and the column with the signs
+(photos 4–5), plus context from the same photos — window facade with the city below, a second desk cluster,
+people talking by the window, the lounge with the round rug and the cube shelf, the corridor column, the column
+with the fire extinguisher, the glass offices (including the "Despacho" with trophies) and the linear lamps.
 
-## Créditos y licencias
+Older partial demos, useful to debug one part: `python sim/view_pick.py` (grasp with a drag instead of walking),
+`python perception/viewer.py` (live detection), `python sim/view.py` (the office only).
+
+## Credits and licenses
 
 - Robot: [MuJoCo Menagerie `unitree_g1`](https://github.com/google-deepmind/mujoco_menagerie) — BSD-3-Clause.
-- Política de caminata: [unitree_rl_gym](https://github.com/unitreerobotics/unitree_rl_gym) `motion.pt` — BSD-3-Clause
-  (ver `models/policies/unitree_rl_gym/`).
-- Simulador: [MuJoCo](https://mujoco.org).
+- Walking policy: [unitree_rl_gym](https://github.com/unitreerobotics/unitree_rl_gym) `motion.pt` — BSD-3-Clause
+  (see `models/policies/unitree_rl_gym/`).
+- Balance policy: [NVIDIA GR00T-WholeBodyControl](https://github.com/NVlabs/GR00T-WholeBodyControl)
+  `GR00T-WholeBodyControl-Balance.onnx` — NVIDIA Open Model License (see `models/policies/gr00t_wbc/`).
+- Simulator: [MuJoCo](https://mujoco.org).
