@@ -14,7 +14,7 @@ usando su cámara de cabeza, lo agarra y lo lleva al escritorio (`target_glass`)
 |---|---|
 | `sim/office.xml` | Oficina sola (ver `sim/README.md` para plano y nombres) |
 | `sim/office_g1.xml` | **Oficina + G1 con cámara** (escena principal para la tarea; nombres del robot con prefijo `g1/`) |
-| `models/unitree_g1_headcam/g1_with_hands_headcam.xml` | G1 con manos + cámara `head_cam`, para reutilizar el robot en otros proyectos |
+| `models/unitree_g1_headcam/g1_with_hands_headcam.xml` | G1 con manos + cámara `head_cam` + site de agarre `right_grasp`, para reutilizar el robot en otros proyectos |
 | `models/unitree_g1_headcam/scene_headcam.xml` | El mismo robot sobre un piso simple |
 | `models/mujoco_menagerie/unitree_g1/` | Modelo original de Menagerie (commit 526cc49, BSD-3). **No editar.** |
 
@@ -89,6 +89,7 @@ Se mueve con el torso: la pose en el mundo **cambia en cada paso**. Leerla siemp
 |---|---|---|---|---|
 | `robot_spawn` | (0.70, 3.60) | norte (+y) | inicio | — |
 | `stop_counter` | (1.50, 4.20) | norte (+y), yaw 90° | agarrar `water_glass` | 0.37 m |
+| `stop_counter_back` | (1.50, 3.95) | norte (+y), yaw 90° | retroceder con el vaso levantado antes de la L (la L necesita ≥ 0.20 m; 0.25 con margen) | — |
 | `stop_desk` | (-6.61, -4.80) | oeste (−x), yaw 180° | dejar el vaso en `target_glass` | 0.40 m |
 
 - Origen del site = posición xy de la pelvis; su eje x local = hacia dónde mira el robot (barra amarilla).
@@ -100,6 +101,47 @@ Se mueve con el torso: la pose en el mundo **cambia en cada paso**. Leerla siemp
   (vaso / destino) dentro de la imagen de `head_cam`. Margen lateral en `stop_desk` ≈ 0.12 m por lado: llegar
   alineado (yaw ≈ 180°) y por el este.
 
+## Agarre, retroceso y postura en L (`sim/grasp.py`, visor: `sim/view_pick.py`)
+Mano derecha Dex3. Detección con `perception/` (OpenCV, cámara `g1/head_cam`, ver `perception/README.md`).
+Secuencia (`run_pick_sequence`), desde `stop_counter`:
+`detectar` → `grasp_glass` → `lift_glass` → `drag_base_to(stop_counter_back)` → `carry_pose_L`.
+- `drag_base_to` **sustituye a la caminata**: arrastra la base anclada (weld a un mocap) con la fricción de los pies
+  bajada a 0.02 para que patinen. Cuando exista la política de caminata, reemplazar esta llamada por caminar hasta
+  `stop_counter_back` con el brazo quieto.
+- La L deja el vaso 0.28 m delante de la pelvis a ~0.90 m de alto (codo 90°, antebrazo horizontal): en
+  `stop_counter` choca con la encimera; desde `stop_counter_back` (0.25 m atrás) no.
+
+**Uso:**
+```python
+from perception.glass_perception import GlassPerception
+from sim.grasp import RightArmHand, run_pick_sequence, detection_from_perception, grasp_glass
+ctl = RightArmHand(m, d)            # step_fn=... para meter la política de caminata/equilibrio en cada paso
+ctl.hold_base(True)                 # sin política de equilibrio: ancla la pelvis
+perc = GlassPerception(m, d)
+reports = run_pick_sequence(m, d, ctl, perc)    # o fase a fase: grasp_glass(ctl, detection_from_perception(perc.detect()), perc) ...
+```
+**Validación (decide solo con señales que también tiene el robot real):**
+| Fase | Cámara (detector) | Encoders / cinemática |
+|---|---|---|
+| `grasp` | el vaso sigue en su sitio (borde superior ±1.5 cm) y entre los dedos (xy a < 3 cm del site `right_grasp`) | dedos frenados > 0.3 rad antes del cierre ordenado |
+| `lift` | el borde superior del vaso subió ≥ 70 % de lo levantado; xy a < 3 cm de la mano | dedos frenados; mano inclinada < 10° |
+| `drag_back` | borde superior sin cambio (±1.5 cm), xy junto a la mano | dedos frenados; base a < 2 cm del destino; sin choques |
+| `carry_L` | (no se usa: en la L el vaso queda en el borde de la imagen) | dedos frenados; mano < 10°; sin choques; codo y antebrazo informados |
+- Con el vaso en la mano, `z_surface`/`height`/`upright` del detector **no son fiables** (supone que el vaso está
+  apoyado: toma los dedos como superficie). Sí lo son el **borde superior** (`z_surface_world + height`) y el xy.
+- Los valores `sim_*` del reporte (fuerzas de contacto, deslizamiento e inclinación reales del vaso) son verdad del
+  simulador: solo informativos.
+- Resultado de referencia (`python sim/grasp.py`): todo OK; el detector mide la subida del vaso 59 mm (real 58);
+  L con codo 89° y antebrazo 0°. Prueba negativa (vaso movido tras detectarlo): `grasp` FALLA (dedos sin bloquear,
+  vaso a 122 mm de la mano).
+
+**Movimiento:** puntos de paso respecto de la pelvis + trayectoria de mínimo tirón + cinemática inversa
+(mínimos cuadrados amortiguados sobre los 7 ejes del brazo, multi-arranque si hace falta) + actuadores de posición.
+Cada movimiento aborta ante un contacto nuevo o si el brazo no sigue lo ordenado (> 2 cm). La mano se abre/cierra
+con posiciones fijas; al cerrar sobre el vaso los dedos se frenan y aprietan con la fuerza máxima del actuador.
+Constantes: `CARRY_L_PELVIS`, `HAND_OPEN`, `HAND_CLOSED`, `PREGRASP_BACK`, `LIFT_HEIGHT`, `READY_X/Y`,
+`FINGERS_BLOCKED_MIN`, `VIS_XY_TOL`, `VIS_TOP_TOL`, `DRAG_FOOT_FRICTION`.
+
 ## Comandos útiles
 ```
 python -m mujoco.viewer --mjcf=sim/office_g1.xml   # visor: oficina + G1 (el robot cae sin controlador)
@@ -107,4 +149,6 @@ python sim/view.py                  # visor: solo oficina
 python sim/g1_scene.py              # valida las paradas + renderiza head_cam en stop_counter (sim/renders/g1_head_cam_*.png)
 python sim/tools/check_scene.py     # estabilidad física del vaso (sin robot)
 python sim/tools/make_g1_headcam.py # regenera models/unitree_g1_headcam/ (tras cambiar la cámara o actualizar Menagerie)
+python sim/view_pick.py [--speed 1] [--cam]     # VER en el visor: detectar, agarrar, levantar, arrastrar atrás, L
+python sim/grasp.py [--fake --noise 0.01]       # la misma secuencia sin ventana (reportes + sim/renders/g1_grasp_result.png)
 ```

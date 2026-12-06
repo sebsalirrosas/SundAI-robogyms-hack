@@ -14,5 +14,11 @@
     <frame name="g1_spawn" pos="0.7 3.6 0" euler="0 0 90">
       <attach model="g1" body="pelvis" prefix="g1/"/>
     </frame>
+    <!-- Optional "base hold" for manipulation development without a walking/balance controller:
+         activate the weld below and put this mocap body at the pelvis pose (sim/grasp.py: hold_base()). -->
+    <body name="g1_base_anchor" mocap="true"/>
   </worldbody>
+  <equality>
+    <weld name="g1_base_hold" body1="g1/pelvis" body2="g1_base_anchor" relpose="0 0 0 1 0 0 0" active="false"/>
+  </equality>
 </mujoco>

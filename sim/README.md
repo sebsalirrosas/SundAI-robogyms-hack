@@ -24,6 +24,7 @@ python sim/view.py                          # visor interactivo
 python sim/tools/check_scene.py             # chequeo físico del vaso
 python sim/tools/render.py sim/office.xml --cams all   # PNGs en sim/renders/
 python sim/tools/build_parts.py             # regenerar parts/*.xml
+python sim/view_pick.py                       # ver la secuencia: detectar, agarrar, retroceder, brazo en L
 ```
 
 ## Plano (metros; +x este, +y norte, z arriba; origen = esquina SO de la cocina)
@@ -38,6 +39,7 @@ python sim/tools/build_parts.py             # regenerar parts/*.xml
 - `target_glass`: punto destino en el escritorio (-6.91, -4.70, 0.75), entre la persona de polo verde y la de camiseta blanca.
 - `stop_counter` (1.50, 4.20, mirando al norte) y `stop_desk` (-6.61, -4.80, mirando al oeste): dónde se detiene el robot
   para agarrar y para dejar el vaso (ver `AGENTS.md`).
+- `stop_counter_back` (1.50, 3.95, mirando al norte): adonde retrocede con el vaso levantado antes de poner el brazo en L.
 - `robot_spawn`: zona de inicio sugerida en el piso de la cocina (0.7, 3.6, 0).
 - Cámaras: `cam_parte1` … `cam_parte5` (vistas aproximadas de cada foto), `cam_overview`, `cam_topdown`.
 

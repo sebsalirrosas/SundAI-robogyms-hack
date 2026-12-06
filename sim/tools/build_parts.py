@@ -176,6 +176,10 @@ def kitchen_counter():
     # 0.18 m from the counter edge (y = 4.38); right shoulder (0.10 m right of pelvis) right behind the glass
     # -> shoulder->glass 0.37 m (arm reach ~0.48 m). Facing north.
     w.append(stop_site("stop_counter", (gpos[0] - 0.10, 4.20), 90))
+    # Where the robot steps back to (glass lifted, arm frozen) before folding the arm into the "L" carry
+    # posture: the L reaches 0.36 m ahead of the pelvis below the counter-top height, so it needs >= 0.20 m of
+    # retreat from stop_counter (measured; 0.15 m collides) -> 0.25 m with margin.
+    w.append(stop_site("stop_counter_back", (gpos[0] - 0.10, 4.20 - 0.25), 90))
     w.append(camera("cam_parte1", (1.75, 3.0, 1.55), (1.75, 5.0, 0.85), 80))
     write("kitchen_counter.xml", "parte 1: kitchen counter + glass of water", [], w)
 
