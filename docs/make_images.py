@@ -136,6 +136,33 @@ def world_to_pixel(m, d, cam_name, points, w, h):
     return np.stack([w / 2 + f * pc[:, 0] / -pc[:, 2], h / 2 - f * pc[:, 1] / -pc[:, 2]], axis=1)
 
 
+ROUTE_LABELS = (("1 start", (-130, 40)), ("2 pick-up", (20, -14)), ("3 delivery", (-185, 50)))   # text, pixel offset
+
+
+def route_image(m, d, states, path, labels=ROUTE_LABELS, font=0.75):
+    """Top view of the office with the path the robot actually walked and the three key points."""
+    set_state(m, d, states["start"])
+    tw, th = 1400, 1120
+    rt = mujoco.Renderer(m, th, tw)
+    rt.update_scene(d, camera="cam_topdown")
+    top = rt.render().copy()
+    rt.close()
+    pts = world_to_pixel(m, d, "cam_topdown", np.c_[path[:, 1:3], np.full(len(path), 0.05)], tw, th)
+    cv2.polylines(top, [np.round(pts).astype(np.int32)], False, (255, 255, 255), 9, cv2.LINE_AA)
+    cv2.polylines(top, [np.round(pts).astype(np.int32)], False, (225, 40, 40), 4, cv2.LINE_AA)
+    points = (path[0, 1:3], m.site("glass_spawn").pos[:2], m.site("target_glass").pos[:2])
+    for xy, (text, offset) in zip(points, labels):
+        u, v = world_to_pixel(m, d, "cam_topdown", [[xy[0], xy[1], 0.9]], tw, th)[0]
+        org = (int(u + offset[0]), int(v + offset[1]))
+        (lw, lh), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, font, 2)
+        cv2.rectangle(top, (org[0] - 8, org[1] - lh - 9), (org[0] + lw + 8, org[1] + 9), (255, 255, 255), -1)
+        cv2.rectangle(top, (org[0] - 8, org[1] - lh - 9), (org[0] + lw + 8, org[1] + 9), (40, 40, 40), 1)
+        cv2.putText(top, text, org, cv2.FONT_HERSHEY_SIMPLEX, font, (20, 20, 20), 2, cv2.LINE_AA)
+        cv2.circle(top, (int(u), int(v)), 9, (255, 255, 255), -1, cv2.LINE_AA)
+        cv2.circle(top, (int(u), int(v)), 6, (225, 40, 40), -1, cv2.LINE_AA)
+    return top[150:th - 100, 150:tw - 110]                       # crop the city around the floor plate
+
+
 def render_all(m, d, robot, perception, states, path):
     OUT.mkdir(parents=True, exist_ok=True)
     r = mujoco.Renderer(m, H, W)
@@ -194,32 +221,8 @@ def render_all(m, d, robot, perception, states, path):
     save("mission_5_place.png", still("place", "place"))
     save("mission_6_delivered.png", still("delivered", "delivered"))
 
-    # route: top view with the path the robot actually walked
-    set_state(m, d, states["start"])
-    tw, th = 1400, 1120
-    rt = mujoco.Renderer(m, th, tw)
-    rt.update_scene(d, camera="cam_topdown")
-    top = rt.render().copy()
-    pts = world_to_pixel(m, d, "cam_topdown", np.c_[path[:, 1:3], np.full(len(path), 0.05)], tw, th)
-    cv2.polylines(top, [np.round(pts).astype(np.int32)], False, (255, 255, 255), 9, cv2.LINE_AA)
-    cv2.polylines(top, [np.round(pts).astype(np.int32)], False, (225, 40, 40), 4, cv2.LINE_AA)
-
-    def label(xy, text, offset):
-        u, v = world_to_pixel(m, d, "cam_topdown", [[xy[0], xy[1], 0.9]], tw, th)[0]
-        org = (int(u + offset[0]), int(v + offset[1]))
-        (lw, lh), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.75, 2)
-        cv2.rectangle(top, (org[0] - 8, org[1] - lh - 9), (org[0] + lw + 8, org[1] + 9), (255, 255, 255), -1)
-        cv2.rectangle(top, (org[0] - 8, org[1] - lh - 9), (org[0] + lw + 8, org[1] + 9), (40, 40, 40), 1)
-        cv2.putText(top, text, org, cv2.FONT_HERSHEY_SIMPLEX, 0.75, (20, 20, 20), 2, cv2.LINE_AA)
-        cv2.circle(top, (int(u), int(v)), 9, (255, 255, 255), -1, cv2.LINE_AA)
-        cv2.circle(top, (int(u), int(v)), 6, (225, 40, 40), -1, cv2.LINE_AA)
-
-    label(path[0, 1:3], "1 start", (-130, 40))
-    label(m.site("glass_spawn").pos[:2], "2 pick-up", (20, -14))
-    label(m.site("target_glass").pos[:2], "3 delivery", (-185, 50))
-    x0, x1, y0, y1 = 150, tw - 110, 150, th - 100                # crop the city around the floor plate
-    save("route.png", top[y0:y1, x0:x1])
-    r.close(); rt.close()
+    save("route.png", route_image(m, d, states, path))
+    r.close()
 
 
 def main():
